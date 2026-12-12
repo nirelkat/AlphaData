@@ -237,8 +237,9 @@ The type is **detected automatically**, not hard-coded (see
       │   statistical_data.py ..... analyse(): detect the type of each column
       ├── continuous ── WM (weighted_mean.py), APD (absolute_pairwise_difference.py),
       │                 limits WM ± 3·APD, skewness, kurtosis,
-      │                 Kolmogorov–Smirnov test (all units),
-      │                 Shapiro–Wilk test (healthy units inside the limits)
+      │                 Kolmogorov–Smirnov test on all units (ks_test.py),
+      │                 Shapiro–Wilk test on the healthy units inside the
+      │                 limits (shapiro_wilk_test.py)
       └── discrete ──── mode, shares, frequency table, limits mode ± max(3σ, 1)
       ▼
  results ──► main.py ............... console summary
@@ -250,9 +251,11 @@ The type is **detected automatically**, not hard-coded (see
 |---|---|
 | `main.py` | Command line: loads the file, runs the analysis, prints results, writes the report, opens/exports dashboards |
 | `load_excel.py` | Finds and reads the measurement table |
-| `statistical_data.py` | Continuous and discrete statistics, both normality tests, automatic type detection |
+| `statistical_data.py` | Continuous and discrete statistics and automatic type detection; calls the modules below |
 | `weighted_mean.py` | Weighted Mean (WM) |
 | `absolute_pairwise_difference.py` | APD (Sₙ) |
+| `ks_test.py` | Kolmogorov–Smirnov normality test, standardised with WM and APD (MATLAB baseline, [3.2](#32-kolmogorov-smirnov-test)) |
+| `shapiro_wilk_test.py` | Shapiro–Wilk normality test, and selection of the healthy units it runs on ([3.3](#33-shapiro-wilk-test)) |
 | `dashboards.py` | Page drawing, the single-window viewer with navigation, Save and export |
 | `thresholds_report.py` | Thresholds & outliers Excel report |
 | `simulate_normality_tests.py` | Error-rate experiment behind [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |

@@ -22,7 +22,9 @@ import pandas as pd
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from statistical_data import KS_ALPHA, OUTLIER_FACTOR, SW_ALPHA
+from ks_test import KS_ALPHA
+from shapiro_wilk_test import SW_ALPHA
+from statistical_data import OUTLIER_FACTOR
 
 HEADER_FILL = PatternFill("solid", fgColor="F4F3EF")
 OUTLIER_FILL = PatternFill("solid", fgColor="F7DCDC")

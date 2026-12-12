@@ -10,7 +10,8 @@ Two kinds of parameters are handled:
   APD and the KS test are not meaningful there, so the result holds the mode,
   its share, the frequency table and the off-mode share instead.
 
-``is_discrete`` decides which one applies. Plotting lives in dashboards.py.
+``is_discrete`` decides which one applies. The normality tests live in
+ks_test.py and shapiro_wilk_test.py; plotting lives in dashboards.py.
 """
 
 import warnings
@@ -20,12 +21,11 @@ import numpy as np
 from scipy import stats
 
 from absolute_pairwise_difference import absolute_pairwise_difference
+from ks_test import ks_test
+from shapiro_wilk_test import healthy_units, shapiro_wilk_test
 from weighted_mean import weighted_mean
 
 OUTLIER_FACTOR = 3  # MATLAB: x > WM+3*APD | x < WM-3*APD
-KS_ALPHA = 0.05  # MATLAB kstest default significance level
-SW_ALPHA = 0.05  # Shapiro-Wilk significance level
-SW_MIN_N = 3  # Shapiro-Wilk needs at least 3 values
 
 
 # A parameter is treated as discrete when every value is a whole number and it
@@ -129,29 +129,12 @@ def statistical_data(x, parameter_name):
         skewness = kurtosis = np.nan
 
     # MATLAB: [h0, p_normal] = kstest((x - WM)/APD);   (here: ks_h0, ks_p)
-    # kstest ignores NaN and tests against N(0,1); h0 = 1 means "reject".
-    # Note: WM and APD come from the same data, so the p-value is optimistic
-    # (Lilliefors effect) - see README, "Kolmogorov-Smirnov test".
-    if scale_ok:
-        ks = stats.kstest((valid - wm) / scale, "norm")
-        ks_statistic, ks_p = float(ks.statistic), float(ks.pvalue)
-        ks_h0 = float(ks_p < KS_ALPHA)
-    else:
-        ks_statistic = ks_p = ks_h0 = np.nan  # no spread: test undefined
+    # Robust K-S baseline on all units - see ks_test.py.
+    ks_statistic, ks_p, ks_h0 = ks_test(valid, wm, scale)
 
-    # Shapiro-Wilk on the HEALTHY units only: screen first (WM +/- 3*APD), then
-    # test. On all units a single defective unit makes S-W reject normality;
-    # the question here is whether the healthy population is normal, which is
-    # what the +/- 3*APD limits rely on. W is location- and scale-invariant, so
-    # no centre or spread is needed. See README chapter 4.
-    healthy = x[~np.isnan(x) & ~outliers]
-    sw_n = int(healthy.size)
-    if sw_n >= SW_MIN_N and np.ptp(healthy) > 0:
-        sw = stats.shapiro(healthy)
-        sw_statistic, sw_p = float(sw.statistic), float(sw.pvalue)
-        sw_h0 = float(sw_p < SW_ALPHA)
-    else:
-        sw_statistic = sw_p = sw_h0 = np.nan
+    # Shapiro-Wilk on the HEALTHY units only (inside WM +/- 3*APD): screen
+    # first, then test - see shapiro_wilk_test.py.
+    sw_statistic, sw_p, sw_h0, sw_n = shapiro_wilk_test(healthy_units(x, outliers))
 
     return ContinuousStats(
         name=parameter_name, n=int(valid.size), missing=int(x.size - valid.size),
