@@ -24,6 +24,7 @@ from dashboards import (DashboardViewer, Page, continuous_dashboard, discrete_da
                         export_pages, summary_dashboard)
 from load_excel import PARAMETER_COLUMNS, SERIAL_COLUMN, load_excel
 from statistical_data import analyse
+from thresholds_report import write_report
 
 
 def print_continuous(st, serials):
@@ -113,6 +114,11 @@ def main():
                         help="Format for --export (default: pdf, plus a combined report)")
     parser.add_argument("--no-show", action="store_true",
                         help="Do not open the dashboard window (use with --export)")
+    parser.add_argument("--report", metavar="FILE",
+                        help="Where to write the thresholds & outliers Excel report "
+                             "(default: <excel name>_thresholds.xlsx next to the file)")
+    parser.add_argument("--no-report", action="store_true",
+                        help="Do not write the thresholds & outliers report")
     args = parser.parse_args()
 
     # MATLAB: clear; close all; clc
@@ -125,12 +131,13 @@ def main():
 
     # MATLAB: statisticalData(clock, 'clock') - now for every parameter, with the
     # discrete or continuous analysis chosen automatically per column.
-    results = {}
+    results, skipped = {}, []
     for name in PARAMETER_COLUMNS:
         try:
             results[name] = analyse(test[name].to_numpy(dtype=float), name)
         except ValueError as err:  # e.g. a column with no numeric values
             print(f"--- {name} --- skipped: {err}\n")
+            skipped.append((name, str(err)))
     if not results:
         raise SystemExit("No parameter contains numeric data.")
 
@@ -140,6 +147,11 @@ def main():
         printer(results[name], serials)
     print_summary(results, order)
     print()
+
+    if not args.no_report:
+        report = Path(args.report) if args.report else excel.with_name(f"{excel.stem}_thresholds.xlsx")
+        write_report(report, test, results, order, excel.name, skipped, SERIAL_COLUMN)
+        print(f"Saved thresholds & outliers report: {report}\n")
 
     export_dir = Path(args.export) if args.export else excel.with_name(f"{excel.stem}_dashboards")
     if args.export:

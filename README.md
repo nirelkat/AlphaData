@@ -13,7 +13,7 @@ How the tool serves each of these three goals:
 |---|---|
 | **Understand each metric's distribution** | One dashboard page per metric: data in production order, histogram with a smoothed density curve, cumulative distribution and summary statistics. Robust statistics (WM, APD) describe the bulk of the data without being pulled by a few bad units |
 | **Evaluate normality** | The Kolmogorov–Smirnov test (`h0`, `p_normal`) together with the Q-Q plot, skewness and kurtosis. See [The Kolmogorov-Smirnov test explained](#the-kolmogorov-smirnov-test-explained) for what the test can and can't tell you |
-| **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. Units outside the limits are listed by serial number |
+| **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. The limits and every unit outside them (by serial number) are saved to an Excel [thresholds & outliers report](#thresholds--outliers-report) |
 
 The acceptance thresholds here are **statistical**. They describe what is normal
 for the population that was measured, not what the product specification allows.
@@ -25,7 +25,9 @@ They are only as trustworthy as the normality assessment behind them (see
 Reads an Excel sheet of product measurements (serial number + 5 parameters),
 analyses the distribution of every parameter and presents the results as
 dashboards: **one page per parameter** plus an **executive summary**. Each page
-can be saved as PNG or PDF.
+can be saved as PNG or PDF. Every run also writes an Excel **thresholds &
+outliers report** with the acceptance limits per parameter and the serial
+numbers of the units outside them.
 
 ## Quick start
 
@@ -42,8 +44,9 @@ python main.py sample_measurements.xlsx
 ```
 
 The first command installs the dependencies. The second creates a 60-row test
-file. The third opens the dashboard window and prints the statistics to the
-console.
+file. The third prints the statistics to the console, writes
+`sample_measurements_thresholds.xlsx` next to the input file and opens the
+dashboard window.
 
 ### Command-line options
 
@@ -54,6 +57,8 @@ console.
 | `--export DIR` | Save every page to `DIR` without clicking anything |
 | `--format pdf\|png\|both` | Format for `--export` (default `pdf`). PDF export also writes `<name>_report.pdf` with all pages in one file |
 | `--no-show` | Don't open the window (for batch export) |
+| `--report FILE` | Where to write the thresholds & outliers report (default: `<excel name>_thresholds.xlsx` next to the input file) |
+| `--no-report` | Don't write the report |
 
 Example: export a full PDF report without opening the window.
 
@@ -179,6 +184,72 @@ Mean, WM and APD aren't shown, and the KS test isn't run (see below).
   [command-line options](#command-line-options)).
 - **Manual:** the standard matplotlib toolbar save icon also works, but it saves
   the window as shown, navigation bar included.
+
+## Thresholds & outliers report
+
+Every run writes an Excel workbook with the acceptance limits and the units that
+fall outside them. By default it is saved next to the input file as
+`<excel name>_thresholds.xlsx` (e.g. `sample_measurements_thresholds.xlsx`).
+Use `--report FILE` to choose another location or `--no-report` to skip it.
+
+The workbook has three sheets.
+
+### Sheet `Thresholds`: one row per parameter
+
+Continuous parameters come first, then discrete ones. A parameter with no numeric
+data appears as `skipped`, with the reason in the Note column.
+
+| Column | Continuous parameters | Discrete parameters (`noise`) |
+|---|---|---|
+| Parameter, Type | Name; `continuous` | Name; `discrete` |
+| Valid samples, Missing / text | Numeric cells used; blank or text cells ignored | Same |
+| Centre (Centre method) | WM | Mode |
+| Spread (Spread method) | APD (σ if APD = 0) | σ |
+| Mean, Sigma | For comparison with the robust values | Sigma only |
+| **Lower limit, Upper limit** | WM − 3·APD, WM + 3·APD | mode − max(3σ, 1), mode + max(3σ, 1) |
+| **Acceptable range** | `lower … upper` | The whole values inside the limits, e.g. `-105 … -103 (whole values)` |
+| Rule | `WM ± 3·APD` (or `WM ± 3·sigma`) | `mode ± max(3·sigma, 1)` |
+| Outliers, Outlier % | Units outside the limits (highlighted when above 0) | Same |
+| Mode share | – | Fraction of units at the mode |
+| KS p_normal, Normal? (KS) | Normality result behind the limits | `n/a (discrete)` |
+| Note | E.g. `APD = 0, limits use sigma`, `only 6 samples - limits unreliable` (under 30 samples) | Same |
+
+### Sheet `Outliers`: one row per flagged value
+
+| Column | Meaning |
+|---|---|
+| SN | Serial number of the unit |
+| Sample # | Position in the input sheet (row order), as on the dashboards' x-axis |
+| Parameter | The parameter that failed |
+| Measured value | The unit's value |
+| Lower limit, Upper limit | That parameter's limits |
+| Exceeded | `above upper limit` or `below lower limit` |
+| Limit exceeded | The limit that was crossed |
+| Beyond limit by | How far past the limit, in the parameter's units |
+| Robust z | (value − centre) / spread: how many spreads from the centre |
+| Parameters failed (this unit) | Every parameter this unit failed, e.g. `clock, p140` |
+| Failed count | How many parameters this unit failed |
+
+Rows are sorted with units that failed the most parameters first. If nothing is
+flagged, the sheet says `No outliers detected`.
+
+### Sheet `Info`
+
+Source file, date, number of units and outliers, the rules behind the limits, and
+how to read them.
+
+### How to use the limits
+
+- **They are statistical, not specification limits.** They describe what is
+  usual for the units measured: a unit outside them is unusual compared with
+  its peers. Whether it is *defective* is a separate engineering decision.
+- **Check normality first.** For normal data the continuous band holds about
+  99.7% of units. If `Normal? (KS)` is `no`, or the Q-Q plot bends, the band's
+  coverage is different. See
+  [Why normality matters for the thresholds](#why-normality-matters-for-the-thresholds).
+- **Use enough units.** Limits from fewer than ~30 units are flagged as
+  unreliable in the Note column. The 6-unit `reference_data.xlsx` gets this note
+  on every parameter.
 
 ## Statistics reference
 
@@ -685,5 +756,6 @@ Options: `python create_dummy_excel.py my_file.xlsx --rows 100 --seed 7`.
 | `weighted_mean.py` | Weighted Mean (WM) |
 | `absolute_pairwise_difference.py` | APD (Sₙ) |
 | `dashboards.py` | Page drawing, the single-window viewer with navigation, Save and export |
+| `thresholds_report.py` | Thresholds & outliers Excel report |
 | `create_dummy_excel.py` | Test data generator |
 | `reference_data.xlsx` | Real reference measurements |
