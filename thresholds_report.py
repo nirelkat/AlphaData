@@ -22,7 +22,7 @@ import pandas as pd
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from statistical_data import KS_ALPHA, OUTLIER_FACTOR
+from statistical_data import KS_ALPHA, OUTLIER_FACTOR, SW_ALPHA
 
 HEADER_FILL = PatternFill("solid", fgColor="F4F3EF")
 OUTLIER_FILL = PatternFill("solid", fgColor="F7DCDC")
@@ -76,8 +76,12 @@ def thresholds_table(results, order, skipped=()):
             "Outliers": count,
             "Outlier %": count / st.n if st.n else np.nan,
             "Mode share": st.mode_share if st.kind == "discrete" else np.nan,
+            "KS D": st.ks_statistic if st.kind == "continuous" else np.nan,
             "KS p_normal": st.p_normal if st.kind == "continuous" else np.nan,
-            "Normal? (KS)": _normal_text(st),
+            "Normal? (KS)": _normal_text(st, "h0"),
+            "S-W W": st.sw_statistic if st.kind == "continuous" else np.nan,
+            "S-W p": st.sw_p if st.kind == "continuous" else np.nan,
+            "Normal? (S-W)": _normal_text(st, "sw_h0"),
             "Note": _note(st),
         })
         rows.append(row)
@@ -146,6 +150,7 @@ def write_report(path, test, results, order, source, skipped=(), serial_column="
         _format_sheet(writer.sheets["Thresholds"], thresholds,
                       percent=("Outlier %", "Mode share"),
                       integer=("Valid samples", "Missing / text", "Outliers"),
+                      pvalue=("KS p_normal", "S-W p"),
                       highlight="Outliers")
         if not outliers.empty:
             _format_sheet(writer.sheets["Outliers"], outliers,
@@ -177,9 +182,18 @@ def _info_frame(source, rows, thresholds, outliers):
         ("Discrete limits",
          f"mode ± max({OUTLIER_FACTOR}·sigma, 1), for integer parameters such as noise. "
          "A neighbour of the mode (one step) is never an outlier."),
-        ("Normality",
-         f"KS test at alpha = {KS_ALPHA}. 'yes' means normality was not rejected - weak "
-         "evidence, see the README section 'The Kolmogorov-Smirnov test explained'."),
+        ("Normality tests",
+         f"Two tests per continuous parameter. Kolmogorov-Smirnov (alpha = {KS_ALPHA}): "
+         "the original MATLAB baseline, values standardised with WM and APD; it rarely "
+         "raises false alarms but misses most real departures from normality. "
+         f"Shapiro-Wilk (alpha = {SW_ALPHA}): the primary normality check, far more "
+         "sensitive to skew and heavy tails at these sample sizes; also reacts strongly "
+         "to even a single extreme unit. 'yes' = normality not rejected, 'no' = rejected. "
+         "Discrete parameters are not tested."),
+        ("When the tests disagree",
+         "S-W 'no' with KS 'yes' is the common case: trust S-W, then look at the Q-Q plot "
+         "and the Outliers sheet - one extreme unit can be the whole reason. "
+         "See the README chapter 'Methodological evolution'."),
         ("How to read the limits",
          "These are statistical acceptance thresholds: what is normal for the measured "
          "population, not product specification limits. For normal data the continuous "
@@ -193,7 +207,7 @@ def _info_frame(source, rows, thresholds, outliers):
     return pd.DataFrame(lines)
 
 
-def _format_sheet(ws, frame, percent=(), integer=(), highlight=None):
+def _format_sheet(ws, frame, percent=(), integer=(), pvalue=(), highlight=None):
     columns = list(frame.columns)
     for c, name in enumerate(columns, start=1):
         cell = ws.cell(row=1, column=c)
@@ -202,7 +216,8 @@ def _format_sheet(ws, frame, percent=(), integer=(), highlight=None):
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         width = max([len(str(name))] + [len(_display(v)) for v in frame[name]]) + 2
         ws.column_dimensions[get_column_letter(c)].width = min(max(width, 9), 48)
-        number_format = ("0.0%" if name in percent else "0" if name in integer else "0.000")
+        number_format = ("0.0%" if name in percent else "0" if name in integer
+                         else "[<0.001]0.0E+00;0.000" if name in pvalue else "0.000")
         for r in range(2, len(frame) + 2):
             cell = ws.cell(row=r, column=c)
             if isinstance(cell.value, float):
@@ -224,18 +239,22 @@ def _display(value):
     return str(value)
 
 
-def _normal_text(st):
+def _normal_text(st, field):
     if st.kind == "discrete":
         return "n/a (discrete)"
-    if np.isnan(st.h0):
+    h0 = getattr(st, field)
+    if np.isnan(h0):
         return "not tested"
-    return "no (rejected)" if st.h0 else "yes (not rejected)"
+    return "no (rejected)" if h0 else "yes (not rejected)"
 
 
 def _note(st):
     notes = []
     if st.kind == "continuous" and st.scale_name != "APD":
         notes.append("APD = 0, limits use sigma")
+    if st.kind == "continuous" and st.sw_h0 == 1:
+        notes.append("not normal by Shapiro-Wilk - check the Q-Q plot before relying on "
+                     "the limits")
     if st.n < 30:
         notes.append(f"only {st.n} samples - limits unreliable")
     return "; ".join(notes)

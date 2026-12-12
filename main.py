@@ -36,8 +36,10 @@ def print_continuous(st, serials):
     print(f"sigma    = {st.sigma:.4f}")
     print(f"APD      = {st.apd:.4f}")
     print(f"skewness = {st.skewness:.3f}   excess kurtosis = {st.kurtosis:.3f}")
-    print(f"h0       = {st.h0:g}   (1 = normality rejected at alpha = 0.05)")
+    print(f"h0       = {st.h0:g}   (KS: 1 = normality rejected at alpha = 0.05)")
     print(f"p_normal = {st.p_normal:.4g}   (KS D = {st.ks_statistic:.4f})")
+    print(f"SW h0    = {st.sw_h0:g}   (Shapiro-Wilk: W = {st.sw_statistic:.4f}, "
+          f"p = {st.sw_p:.4g})")
     print(f"outliers = {_outlier_text(st.outliers, serials)}\n")
 
 
@@ -56,11 +58,12 @@ def print_summary(results, order):
     if continuous:
         print("=== Summary: continuous parameters ===")
         print(f"{'parameter':<10}{'mean':>10}{'median':>10}{'WM':>10}{'sigma':>9}"
-              f"{'APD':>9}{'h0':>5}{'p_normal':>10}{'outliers':>10}")
+              f"{'APD':>9}{'KS h0':>7}{'KS p':>9}{'SW h0':>7}{'SW p':>10}{'outliers':>10}")
         for name in continuous:
             s = results[name]
             print(f"{name:<10}{s.average:>10.3f}{s.median:>10.3f}{s.wm:>10.3f}"
-                  f"{s.sigma:>9.3f}{s.apd:>9.3f}{s.h0:>5g}{s.p_normal:>10.3g}"
+                  f"{s.sigma:>9.3f}{s.apd:>9.3f}{s.h0:>7g}{s.p_normal:>9.3g}"
+                  f"{s.sw_h0:>7g}{s.sw_p:>10.3g}"
                   f"{int(s.outliers.sum()):>10}")
     if discrete:
         print("\n=== Summary: discrete parameters ===")

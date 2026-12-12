@@ -3,8 +3,8 @@
 Two kinds of parameters are handled:
 
 * continuous (clock, p70, p140, sfdr): mean, median, WM, sigma, APD, outliers
-  (WM +/- 3*APD), shape (skewness, kurtosis) and the Kolmogorov-Smirnov
-  normality test - the original MATLAB statistics plus shape measures.
+  (WM +/- 3*APD), shape (skewness, kurtosis) and two normality tests:
+  Kolmogorov-Smirnov (the original MATLAB baseline) and Shapiro-Wilk.
 * discrete (noise): integer-valued data with few distinct values. Mean, WM,
   APD and the KS test are not meaningful there, so the result holds the mode,
   its share, the frequency table and the off-mode share instead.
@@ -23,6 +23,8 @@ from weighted_mean import weighted_mean
 
 OUTLIER_FACTOR = 3  # MATLAB: x > WM+3*APD | x < WM-3*APD
 KS_ALPHA = 0.05  # MATLAB kstest default significance level
+SW_ALPHA = 0.05  # Shapiro-Wilk significance level
+SW_MIN_N = 3  # Shapiro-Wilk needs at least 3 values
 
 # A parameter is treated as discrete when every value is a whole number and it
 # has at most this many distinct values (integer data with a wide spread is
@@ -63,8 +65,11 @@ class ContinuousStats:
     skewness: float
     kurtosis: float  # excess kurtosis (0 for a normal distribution)
     ks_statistic: float  # D
-    p_normal: float
-    h0: float  # 1 = normality rejected, 0 = not rejected, NaN = not run
+    p_normal: float  # KS p-value
+    h0: float  # KS: 1 = normality rejected, 0 = not rejected, NaN = not run
+    sw_statistic: float  # Shapiro-Wilk W
+    sw_p: float  # Shapiro-Wilk p-value
+    sw_h0: float  # SW: 1 = normality rejected, 0 = not rejected, NaN = not run
     kind: str = field(default="continuous", init=False)
 
 
@@ -131,12 +136,22 @@ def statistical_data(x, parameter_name):
     else:
         ks_statistic = p_normal = h0 = np.nan  # no spread: test undefined
 
+    # Shapiro-Wilk on the raw values. W is location- and scale-invariant, so no
+    # centre or spread has to be estimated first (unlike the KS set-up above).
+    if valid.size >= SW_MIN_N and np.ptp(valid) > 0:
+        sw = stats.shapiro(valid)
+        sw_statistic, sw_p = float(sw.statistic), float(sw.pvalue)
+        sw_h0 = float(sw_p < SW_ALPHA)
+    else:
+        sw_statistic = sw_p = sw_h0 = np.nan
+
     return ContinuousStats(
         name=parameter_name, n=int(valid.size), missing=int(x.size - valid.size),
         average=average, median=median, wm=wm, sigma=sigma, apd=apd,
         scale=scale, scale_name=scale_name, band_low=band_low, band_high=band_high,
         outliers=outliers, skewness=skewness, kurtosis=kurtosis,
         ks_statistic=ks_statistic, p_normal=p_normal, h0=h0,
+        sw_statistic=sw_statistic, sw_p=sw_p, sw_h0=sw_h0,
     )
 
 

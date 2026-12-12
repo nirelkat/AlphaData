@@ -155,7 +155,11 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
         z = np.array([theoretical.min(), theoretical.max()])
         ax_qq.plot(z, st.wm + st.scale * z, color=WM_COLOR, lw=1.6, ls="--",
                    label=f"normal reference: WM + {st.scale_name}·z")
-    ax_qq.set_title("Normal Q-Q plot")
+    if np.isfinite(st.sw_statistic):
+        ax_qq.set_title(f"Normal Q-Q plot  (Shapiro–Wilk: W = {st.sw_statistic:.3f}, "
+                        f"p = {st.sw_p:.3g})")
+    else:
+        ax_qq.set_title("Normal Q-Q plot")
     ax_qq.set_xlabel("Theoretical normal quantile (z)")
     ax_qq.set_ylabel(f"Ordered {st.name} values")
     ax_qq.legend(loc="upper left", ncol=3, bbox_to_anchor=(0, -0.13))
@@ -181,10 +185,14 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
         ("Band", f"{_f(st.band_low)} … {_f(st.band_high)}"),
         ("Count", f"{len(out_serials)}"),
         ("Serials", _serial_list(out_serials)),
-        ("Normality (KS test, α = 0.05)", None),
+        ("Normality: Kolmogorov–Smirnov (α = 0.05)", None),
         ("D statistic", _f(st.ks_statistic)),
         ("p_normal", _f(st.p_normal, 3, g=True)),
         ("h0", _h0_text(st.h0)),
+        ("Normality: Shapiro–Wilk (α = 0.05)", None),
+        ("W statistic", _f(st.sw_statistic)),
+        ("p-value", _f(st.sw_p, 3, g=True)),
+        ("h0", _h0_text(st.sw_h0)),
     ])
     return fig
 
@@ -319,7 +327,7 @@ def discrete_dashboard(fig, values, serials, st, page_label, source):
         ("Share", f"{len(out_serials) / st.n:.1%}"),
         ("Serials", _serial_list(out_serials)),
         ("Normality", None),
-        ("KS test", "not applied"),
+        ("KS / Shapiro–Wilk", "not applied"),
         ("Reason", "integer data"),
     ])
     return fig
@@ -347,21 +355,30 @@ def summary_dashboard(fig, test, results, parameter_order, page_label, source):
     # ---- Continuous summary table -------------------------------------------
     ax_cont.axis("off")
     ax_cont.set_title("Continuous parameters", loc="left")
+    ax_cont.text(1, 1.02, "orange = normality rejected   ·   red = outliers found",
+                 transform=ax_cont.transAxes, ha="right", va="bottom", fontsize=8,
+                 color=INK_SECONDARY)
     rows = []
     for name in continuous:
         s = results[name]
         rows.append([name, s.n, _f(s.average), _f(s.median), _f(s.wm), _f(s.sigma),
-                     _f(s.apd), _f(s.skewness, 2), _f(s.p_normal, 3, g=True),
-                     _normal_verdict(s.h0), int(s.outliers.sum())])
+                     _f(s.apd), _f(s.skewness, 2),
+                     _f(s.p_normal, 3, g=True), _normal_verdict(s.h0),
+                     _f(s.sw_p, 3, g=True), _normal_verdict(s.sw_h0),
+                     int(s.outliers.sum())])
     if rows:
-        table = ax_cont.table(
-            cellText=rows, colLabels=["Parameter", "n", "Mean", "Median", "WM", "σ",
-                                      "APD", "Skew", "KS p", "Normal?", "Outliers"],
-            loc="upper center", cellLoc="center", bbox=[0, 0.05, 1, 0.9])
+        labels = ["Parameter", "n", "Mean", "Median", "WM", "σ", "APD", "Skew",
+                  "KS p", "KS\nnormal?", "S-W p", "S-W\nnormal?", "Outliers"]
+        table = ax_cont.table(cellText=rows, colLabels=labels, loc="upper center",
+                              cellLoc="center", bbox=[0, 0.05, 1, 0.9])
         _style_table(table)
+        table.set_fontsize(8.5)
         for r, row in enumerate(rows, start=1):
+            for c in (9, 11):  # normality rejected
+                if row[c] == "no":
+                    table[r, c].set_facecolor(MODE_FILL)
             if row[-1]:
-                table[r, 10].set_facecolor(OUTLIER_FILL)
+                table[r, len(labels) - 1].set_facecolor(OUTLIER_FILL)
     else:
         ax_cont.text(0.5, 0.5, "No continuous parameters", ha="center", va="center")
 

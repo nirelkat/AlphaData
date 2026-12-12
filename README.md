@@ -1,6 +1,75 @@
-# AlphaData – parameter distribution analysis
+# AlphaData – Project Book
 
-## Purpose
+Statistical analysis of electronic product metrics: distributions, normality and
+acceptance thresholds. This book documents how to use the tool, how every number
+it reports is calculated, and why the analysis is built the way it is.
+
+## Table of Contents
+
+- [1. Project overview & architecture](#1-project-overview--architecture)
+  - [1.1 Purpose](#11-purpose)
+  - [1.2 What it does](#12-what-it-does)
+  - [1.3 Quick start](#13-quick-start)
+  - [1.4 Command-line usage](#14-command-line-usage)
+  - [1.5 Input format](#15-input-format)
+  - [1.6 Parameters](#16-parameters)
+  - [1.7 Architecture](#17-architecture)
+  - [1.8 Dashboards and navigation](#18-dashboards-and-navigation)
+  - [1.9 Thresholds & outliers report](#19-thresholds--outliers-report)
+  - [1.10 Dashboard export](#110-dashboard-export)
+  - [1.11 Sample data generator](#111-sample-data-generator)
+- [2. Statistical methodology & robust estimators](#2-statistical-methodology--robust-estimators)
+  - [2.1 Notation and why robust estimators](#21-notation-and-why-robust-estimators)
+  - [2.2 Mean, median, standard deviation](#22-mean-median-standard-deviation)
+  - [2.3 Weighted Mean (WM)](#23-weighted-mean-wm)
+  - [2.4 APD – Absolute Pairwise Difference (Rousseeuw–Croux Sₙ)](#24-apd--absolute-pairwise-difference-rousseeuwcroux-sₙ)
+  - [2.5 Outliers and acceptance thresholds](#25-outliers-and-acceptance-thresholds)
+  - [2.6 Skewness and excess kurtosis](#26-skewness-and-excess-kurtosis)
+  - [2.7 Discrete parameters (noise)](#27-discrete-parameters-noise)
+  - [2.8 Histogram bins and density curves](#28-histogram-bins-and-density-curves)
+  - [2.9 Q-Q plot](#29-q-q-plot)
+  - [2.10 Correlation heatmap (Spearman ρ)](#210-correlation-heatmap-spearman-ρ)
+  - [2.11 Robust z-scores (overview box plot)](#211-robust-z-scores-overview-box-plot)
+- [3. Normality testing – mathematical foundations](#3-normality-testing--mathematical-foundations)
+  - [3.1 Why normality matters for the thresholds](#31-why-normality-matters-for-the-thresholds)
+  - [3.2 Kolmogorov-Smirnov test](#32-kolmogorov-smirnov-test)
+    - [1. The question it answers](#1-the-question-it-answers)
+    - [2. Why it compares cumulative distributions, not histograms](#2-why-it-compares-cumulative-distributions-not-histograms)
+    - [3. The test statistic D: the largest gap](#3-the-test-statistic-d-the-largest-gap)
+    - [4. Worked example: clock in reference_data.xlsx](#4-worked-example-clock-in-reference_dataxlsx)
+    - [5. Why one yardstick works for every distribution](#5-why-one-yardstick-works-for-every-distribution)
+    - [6. From D to a p-value](#6-from-d-to-a-p-value)
+    - [7. The decision: h0](#7-the-decision-h0)
+    - [8. What the KS test is sensitive to, and what it misses](#8-what-the-ks-test-is-sensitive-to-and-what-it-misses)
+    - [9. How this program's setup affects the test](#9-how-this-programs-setup-affects-the-test)
+    - [10. How reliable is it here? (simulation)](#10-how-reliable-is-it-here-simulation)
+    - [11. Reading the result together with the plots](#11-reading-the-result-together-with-the-plots)
+    - [12. Other assumptions to keep in mind](#12-other-assumptions-to-keep-in-mind)
+  - [3.3 Shapiro-Wilk test](#33-shapiro-wilk-test)
+    - [3.3.1 The question it answers](#331-the-question-it-answers)
+    - [3.3.2 The intuition: two ways to measure the spread](#332-the-intuition-two-ways-to-measure-the-spread)
+    - [3.3.3 The W statistic](#333-the-w-statistic)
+    - [3.3.4 A geometric view: W measures how straight the Q-Q plot is](#334-a-geometric-view-w-measures-how-straight-the-q-q-plot-is)
+    - [3.3.5 Worked example: clock in reference_data.xlsx](#335-worked-example-clock-in-reference_dataxlsx)
+    - [3.3.6 From W to a p-value](#336-from-w-to-a-p-value)
+    - [3.3.7 The decision: h0 for Shapiro–Wilk](#337-the-decision-h0-for-shapirowilk)
+    - [3.3.8 Reading Shapiro–Wilk with the Q-Q plot](#338-reading-shapirowilk-with-the-q-q-plot)
+    - [3.3.9 Strengths and caveats](#339-strengths-and-caveats)
+- [4. Methodological evolution: why we added Shapiro-Wilk](#4-methodological-evolution-why-we-added-shapiro-wilk)
+  - [4.1 The starting point: K-S only](#41-the-starting-point-k-s-only)
+  - [4.2 How to judge a normality test: Type I and Type II errors](#42-how-to-judge-a-normality-test-type-i-and-type-ii-errors)
+  - [4.3 The experiment](#43-the-experiment)
+  - [4.4 Results](#44-results)
+  - [4.5 Why K-S misses so much here](#45-why-k-s-misses-so-much-here)
+  - [4.6 Why Shapiro–Wilk closes the gap](#46-why-shapirowilk-closes-the-gap)
+  - [4.7 The decision: K-S + Shapiro-Wilk](#47-the-decision-k-s--shapiro-wilk)
+  - [4.8 Remaining limitations](#48-remaining-limitations)
+
+---
+
+## 1. Project overview & architecture
+
+### 1.1 Purpose
 
 This project aims to conduct an **exploratory data analysis on electronic product
 metrics** to understand their statistical distribution, evaluate whether they
@@ -12,24 +81,29 @@ How the tool serves each of these three goals:
 | Goal | How it is addressed |
 |---|---|
 | **Understand each metric's distribution** | One dashboard page per metric: data in production order, histogram with a smoothed density curve, cumulative distribution and summary statistics. Robust statistics (WM, APD) describe the bulk of the data without being pulled by a few bad units |
-| **Evaluate normality** | The Kolmogorov–Smirnov test (`h0`, `p_normal`) together with the Q-Q plot, skewness and kurtosis. See [The Kolmogorov-Smirnov test explained](#the-kolmogorov-smirnov-test-explained) for what the test can and can't tell you |
-| **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. The limits and every unit outside them (by serial number) are saved to an Excel [thresholds & outliers report](#thresholds--outliers-report) |
+| **Evaluate normality** | Two tests per continuous metric, **Shapiro–Wilk** (primary) and **Kolmogorov–Smirnov** (baseline from the original MATLAB code), read together with the Q-Q plot, skewness and kurtosis. See [Chapter 3](#3-normality-testing--mathematical-foundations) |
+| **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. The limits and every unit outside them (by serial number) are saved to an Excel [thresholds & outliers report](#19-thresholds--outliers-report) |
 
 The acceptance thresholds here are **statistical**. They describe what is normal
 for the population that was measured, not what the product specification allows.
 They are only as trustworthy as the normality assessment behind them (see
-[Why normality matters for the thresholds](#why-normality-matters-for-the-thresholds)).
+[3.1 Why normality matters for the thresholds](#31-why-normality-matters-for-the-thresholds)).
 
-## What it does
+### 1.2 What it does
 
-Reads an Excel sheet of product measurements (serial number + 5 parameters),
-analyses the distribution of every parameter and presents the results as
-dashboards: **one page per parameter** plus an **executive summary**. Each page
-can be saved as PNG or PDF. Every run also writes an Excel **thresholds &
-outliers report** with the acceptance limits per parameter and the serial
-numbers of the units outside them.
+Reads an Excel sheet of product measurements (serial number + 5 parameters) and,
+for every parameter:
 
-## Quick start
+1. detects whether it is **continuous** or **discrete** (integer-valued);
+2. computes classic and robust statistics, acceptance limits and outliers;
+3. for continuous parameters, runs the **Kolmogorov–Smirnov** and
+   **Shapiro–Wilk** normality tests.
+
+The results are shown in one dashboard window (a page per parameter plus an
+executive summary), printed to the console, and saved to an Excel thresholds &
+outliers report. Dashboard pages can be saved as PNG or PDF.
+
+### 1.3 Quick start
 
 ```bash
 pip install -r requirements.txt
@@ -48,13 +122,13 @@ file. The third prints the statistics to the console, writes
 `sample_measurements_thresholds.xlsx` next to the input file and opens the
 dashboard window.
 
-### Command-line options
+### 1.4 Command-line usage
 
 | Option | Meaning |
 |---|---|
 | `excel_file` | The measurement workbook (required) |
 | `--sheet NAME` | Worksheet name or index (default: the first sheet) |
-| `--export DIR` | Save every page to `DIR` without clicking anything |
+| `--export DIR` | Save every dashboard page to `DIR` |
 | `--format pdf\|png\|both` | Format for `--export` (default `pdf`). PDF export also writes `<name>_report.pdf` with all pages in one file |
 | `--no-show` | Don't open the window (for batch export) |
 | `--report FILE` | Where to write the thresholds & outliers report (default: `<excel name>_thresholds.xlsx` next to the input file) |
@@ -66,7 +140,15 @@ Example: export a full PDF report without opening the window.
 python main.py reference_data.xlsx --export reports --no-show
 ```
 
-## Input format
+Reproduce the error-rate experiment of
+[Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) (takes about
+a minute):
+
+```bash
+python simulate_normality_tests.py
+```
+
+### 1.5 Input format
 
 The layout follows `reference_data.xlsx`: a header row with `serial`, `clock`,
 `p70`, `p140`, `noise`, `sfdr`, then one row per product.
@@ -79,7 +161,7 @@ The layout follows `reference_data.xlsx`: a header row with `serial`, `clock`,
   as missing and ignored.
 - **Serial numbers:** kept as text, so leading zeros (`020`) survive.
 
-## Parameters
+### 1.6 Parameters
 
 | Column   | Typical values                    | Type | Notes |
 |----------|-----------------------------------|------|-------|
@@ -94,11 +176,42 @@ The layout follows `reference_data.xlsx`: a header row with `serial`, `clock`,
 repository as a baseline reference.
 
 The type is **detected automatically**, not hard-coded (see
-[Discrete parameters](#discrete-parameters)).
+[2.7 Discrete parameters](#27-discrete-parameters-noise)).
 
-## Dashboards
+### 1.7 Architecture
 
-### One window, six pages
+```
+ Excel workbook
+      │   load_excel.py ........... find the table (any position), clean cells,
+      ▼                             keep serials as text
+ table: serial + clock, p70, p140, noise, sfdr
+      │   statistical_data.py ..... analyse(): detect the type of each column
+      ├── continuous ── WM (weighted_mean.py), APD (absolute_pairwise_difference.py),
+      │                 limits WM ± 3·APD, skewness, kurtosis,
+      │                 Kolmogorov–Smirnov test, Shapiro–Wilk test
+      └── discrete ──── mode, shares, frequency table, limits mode ± max(3σ, 1)
+      ▼
+ results ──► main.py ............... console summary
+         ──► thresholds_report.py .. <name>_thresholds.xlsx
+         ──► dashboards.py ......... one window with six pages, or --export PNG / PDF
+```
+
+| File | Purpose |
+|---|---|
+| `main.py` | Command line: loads the file, runs the analysis, prints results, writes the report, opens/exports dashboards |
+| `load_excel.py` | Finds and reads the measurement table |
+| `statistical_data.py` | Continuous and discrete statistics, both normality tests, automatic type detection |
+| `weighted_mean.py` | Weighted Mean (WM) |
+| `absolute_pairwise_difference.py` | APD (Sₙ) |
+| `dashboards.py` | Page drawing, the single-window viewer with navigation, Save and export |
+| `thresholds_report.py` | Thresholds & outliers Excel report |
+| `simulate_normality_tests.py` | Error-rate experiment behind [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |
+| `create_dummy_excel.py` | Test data generator |
+| `reference_data.xlsx` | Real reference measurements |
+
+### 1.8 Dashboards and navigation
+
+#### One window, six pages
 
 All results open in **a single window** that shows one page at a time. A
 navigation bar along the bottom switches pages:
@@ -124,16 +237,16 @@ Page order:
 The display order doesn't change the dataset's column order. The window title
 and the page footer show the current page (e.g. `page 2/6`).
 
-### Continuous parameter page
+#### Continuous parameter page
 
 A 2 × 2 grid of plots with a statistics panel on the right:
 
 | Plot | What it shows |
 |---|---|
 | **Data vs. sample** | Every measurement in row order. Shows the mean and WM lines, the shaded outlier band WM ± 3·APD, and outliers in red labelled with their serial number |
-| **Histogram** | Automatic bin width (see [Histogram bins](#histogram-bins-and-density-curves)), a smoothed density curve (KDE) and the normal curve N(WM, APD) |
-| **Empirical CDF vs. normal** | The data's cumulative distribution against the normal CDF used in the KS test. The title shows the KS statistic D and p-value |
-| **Normal Q-Q plot** | Ordered data against normal quantiles, with a reference line WM + APD·z. Points on the line mean normal-looking data |
+| **Histogram** | Automatic bin width (see [2.8](#28-histogram-bins-and-density-curves)), a smoothed density curve (KDE) and the normal curve N(WM, APD) |
+| **Empirical CDF vs. normal** | The data's cumulative distribution against the normal CDF used in the K-S test. The title shows the K-S statistic D and p-value |
+| **Normal Q-Q plot** | Ordered data against normal quantiles, with a reference line WM + APD·z. The title shows the Shapiro–Wilk W and p-value |
 
 The **statistics panel** lists:
 - **sample:** valid and missing counts;
@@ -141,9 +254,10 @@ The **statistics panel** lists:
 - **spread:** σ, APD, min/max;
 - **shape:** skewness, excess kurtosis;
 - **outliers:** the band, count and serials;
-- **normality:** D, `p_normal` and `h0`.
+- **normality, Kolmogorov–Smirnov:** D, `p_normal` and `h0`;
+- **normality, Shapiro–Wilk:** W, p-value and `h0`.
 
-### Discrete parameter page
+#### Discrete parameter page
 
 Used for integer-valued data such as `noise`:
 
@@ -161,18 +275,19 @@ The **statistics panel** lists:
 - the median, min/max and σ;
 - outliers.
 
-Mean, WM and APD aren't shown, and the KS test isn't run (see below).
+Mean, WM and APD aren't shown, and no normality test is run (see
+[2.7](#27-discrete-parameters-noise)).
 
-### Executive summary page
+#### Executive summary page
 
 | Element | What it shows |
 |---|---|
-| **Continuous parameters table** | n, mean, median, WM, σ, APD, skewness, KS p-value, normal yes/no, outlier count |
+| **Continuous parameters table** | n, mean, median, WM, σ, APD, skewness, **K-S p and verdict, S-W p and verdict**, outlier count. A rejected normality test is shaded orange; parameters with outliers are shaded red |
 | **Discrete parameters table** | n, mode, mode share, off-mode share, distinct values, outlier count |
 | **Correlation heatmap** | Spearman rank correlation between all 5 parameters (blue = negative, red = positive) |
 | **Overview box plot** | All parameters on one scale as robust z-scores, so their spreads and outliers can be compared. Dotted lines at ±3 mark the outlier threshold of the continuous parameters |
 
-### Saving pages
+#### Saving pages
 
 - **From the window:** **Save PNG** / **Save PDF** save the page currently shown.
   - Files go to `<excel name>_dashboards/` next to the Excel file, or to the
@@ -180,12 +295,12 @@ Mean, WM and APD aren't shown, and the KS test isn't run (see below).
   - Names follow the page, e.g. `sample_measurements_05_noise.png`.
   - The navigation bar isn't included in the saved file. A confirmation appears
     in the window's top-right corner.
-- **All pages at once, without the window:** use `--export DIR` (see the
-  [command-line options](#command-line-options)).
+- **All pages at once, without the window:** use `--export DIR` (see
+  [1.4 Command-line usage](#14-command-line-usage)).
 - **Manual:** the standard matplotlib toolbar save icon also works, but it saves
   the window as shown, navigation bar included.
 
-## Thresholds & outliers report
+### 1.9 Thresholds & outliers report
 
 Every run writes an Excel workbook with the acceptance limits and the units that
 fall outside them. By default it is saved next to the input file as
@@ -194,7 +309,7 @@ Use `--report FILE` to choose another location or `--no-report` to skip it.
 
 The workbook has three sheets.
 
-### Sheet `Thresholds`: one row per parameter
+#### Sheet `Thresholds`: one row per parameter
 
 Continuous parameters come first, then discrete ones. A parameter with no numeric
 data appears as `skipped`, with the reason in the Note column.
@@ -211,10 +326,11 @@ data appears as `skipped`, with the reason in the Note column.
 | Rule | `WM ± 3·APD` (or `WM ± 3·sigma`) | `mode ± max(3·sigma, 1)` |
 | Outliers, Outlier % | Units outside the limits (highlighted when above 0) | Same |
 | Mode share | – | Fraction of units at the mode |
-| KS p_normal, Normal? (KS) | Normality result behind the limits | `n/a (discrete)` |
-| Note | E.g. `APD = 0, limits use sigma`, `only 6 samples - limits unreliable` (under 30 samples) | Same |
+| KS D, KS p_normal, Normal? (KS) | Kolmogorov–Smirnov result | `n/a (discrete)` |
+| S-W W, S-W p, Normal? (S-W) | Shapiro–Wilk result | `n/a (discrete)` |
+| Note | E.g. `APD = 0, limits use sigma`, `not normal by Shapiro-Wilk - check the Q-Q plot before relying on the limits`, `only 6 samples - limits unreliable` (under 30 samples) | Same |
 
-### Sheet `Outliers`: one row per flagged value
+#### Sheet `Outliers`: one row per flagged value
 
 | Column | Meaning |
 |---|---|
@@ -233,30 +349,74 @@ data appears as `skipped`, with the reason in the Note column.
 Rows are sorted with units that failed the most parameters first. If nothing is
 flagged, the sheet says `No outliers detected`.
 
-### Sheet `Info`
+#### Sheet `Info`
 
-Source file, date, number of units and outliers, the rules behind the limits, and
-how to read them.
+Source file, date, number of units and outliers, the rules behind the limits, the
+two normality tests and what to do when they disagree.
 
-### How to use the limits
+#### How to use the limits
 
 - **They are statistical, not specification limits.** They describe what is
   usual for the units measured: a unit outside them is unusual compared with
   its peers. Whether it is *defective* is a separate engineering decision.
 - **Check normality first.** For normal data the continuous band holds about
-  99.7% of units. If `Normal? (KS)` is `no`, or the Q-Q plot bends, the band's
+  99.7% of units. If `Normal? (S-W)` is `no`, or the Q-Q plot bends, the band's
   coverage is different. See
-  [Why normality matters for the thresholds](#why-normality-matters-for-the-thresholds).
+  [3.1 Why normality matters for the thresholds](#31-why-normality-matters-for-the-thresholds)
+  and the decision table in [4.7](#47-the-decision-k-s--shapiro-wilk).
 - **Use enough units.** Limits from fewer than ~30 units are flagged as
   unreliable in the Note column. The 6-unit `reference_data.xlsx` gets this note
   on every parameter.
 
-## Statistics reference
+### 1.10 Dashboard export
+
+`--export DIR` saves every page (`--format png`, `pdf` or `both`) without any
+clicking; PDF export also writes one combined `<name>_report.pdf`. Single pages
+can be saved from the window with **Save PNG** / **Save PDF** (see
+[Saving pages](#saving-pages)).
+
+### 1.11 Sample data generator
+
+`create_dummy_excel.py` writes a reproducible test file, `sample_measurements.xlsx`.
+It uses the same layout as `reference_data.xlsx` (table at B3, columns `serial`,
+`clock`, `p70`, `p140`, `noise`, `sfdr`) and has 60 rows.
+
+The distributions:
+- **`clock`:** normal with mean 13.0 and std 0.9, kept between 11 and 15 (values
+  outside are redrawn), rounded to 2 decimal places;
+- **`p70`, `p140`, `sfdr`:** normal distributions modelled on the reference data,
+  rounded to 2 decimal places;
+- **`noise`:** whole numbers, mostly −104, some −105, and occasionally −103.
+
+The edge cases:
+- an outlier in `clock` (row 4, value 20.00);
+- blank cells in `clock` and `p140`;
+- a text entry (`N/A`) in `p70`;
+- serials with leading zeros (e.g. `020`).
+
+```bash
+python create_dummy_excel.py
+```
+
+Options: `python create_dummy_excel.py my_file.xlsx --rows 100 --seed 7`.
+
+---
+
+## 2. Statistical methodology & robust estimators
+
+### 2.1 Notation and why robust estimators
 
 Notation: x₁, …, xₙ are the valid (numeric) values of one parameter;
 x(1) ≤ x(2) ≤ … ≤ x(n) are the same values sorted.
 
-### Mean, median, standard deviation
+Production data often contains a few bad units. Classic statistics (mean, σ) are
+pulled toward them, which hides exactly the units QA wants to find: one extreme
+value inflates σ so much that its own ±3σ band swallows it. The tool therefore
+builds its limits on **robust** estimators: WM for the centre and APD for the
+spread. Both describe the bulk of the data and are barely moved by a few
+extreme units.
+
+### 2.2 Mean, median, standard deviation
 
 ```math
 \bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i
@@ -268,7 +428,7 @@ The median is the middle sorted value (the average of the two middle values when
 n is even). The mean and σ react strongly to outliers; the median, WM and APD
 don't.
 
-### Weighted Mean (WM)
+### 2.3 Weighted Mean (WM)
 
 WM is a robust centre that gives the most weight to where the data is
 **densest**. It walks through the sorted values and looks at each neighbouring
@@ -317,7 +477,7 @@ w_i =
   reference file, 14.9 and 15.01 sit close together, which puts `clock`'s WM
   (14.48) well above its mean (13.84).
 
-### APD – Absolute Pairwise Difference (Rousseeuw–Croux Sₙ)
+### 2.4 APD – Absolute Pairwise Difference (Rousseeuw–Croux Sₙ)
 
 APD is a robust measure of spread: an outlier-resistant replacement for σ.
 
@@ -342,25 +502,25 @@ Reference: Rousseeuw & Croux (1993), *Alternatives to the Median Absolute
 Deviation*, JASA 88(424). This code uses the ordinary median for both steps and
 excludes j = i. The paper's low/high-median variant gives nearly identical values.
 
-#### When APD is 0 (console warning)
+#### 2.4.1 When APD is 0 (console warning)
 
 If more than half of the values are identical, most pairwise distances are 0,
 so both medians are 0 and **APD = 0**. An outlier band of WM ± 3·0 would have zero
-width: every value different from WM would be flagged. The KS test would also
+width: every value different from WM would be flagged. The K-S test would also
 divide by zero.
 
 The program then:
 - prints a warning: `UserWarning: APD of '<name>' is 0.0 (too many identical
   values); using sigma = … for outliers and the normality test`. Many terminals
   and IDEs show warnings in red;
-- uses **σ instead of APD** for the outlier band, the KS test and the normal
-  curves. The page labels change accordingly, e.g. "Outliers (WM ± 3·sigma)";
+- uses **σ instead of APD** for the outlier band, the K-S test and the normal
+  curves. Shapiro–Wilk needs neither (see [3.3](#33-shapiro-wilk-test)). The page labels change accordingly, e.g. "Outliers (WM ± 3·sigma)";
 - still reports APD itself as 0.
 
 This only applies to **continuous** parameters. Integer data such as `noise` is
 detected as discrete and never uses APD, so it doesn't produce this warning.
 
-### Outliers
+### 2.5 Outliers and acceptance thresholds
 
 - **Continuous:** a value is an outlier when it lies outside WM ± 3·APD. For
   normal data that band covers about 99.7% of values.
@@ -370,7 +530,7 @@ detected as discrete and never uses APD, so it doesn't produce this warning.
 
 Outliers are listed by serial number on each page and in the console.
 
-### Skewness and excess kurtosis
+### 2.6 Skewness and excess kurtosis
 
 Both use the bias-corrected sample formulas (SciPy `skew` / `kurtosis` with
 `bias=False`):
@@ -384,22 +544,7 @@ Both use the bias-corrected sample formulas (SciPy `skew` / `kurtosis` with
 Both are **sensitive to outliers**. In the sample file, the single `clock` value of
 20.00 raises its skewness to about 4. Read them together with the Q-Q plot.
 
-### Kolmogorov–Smirnov test: `h0` and `p_normal`
-
-The KS test checks whether a continuous parameter is consistent with a normal
-distribution centred on WM with spread APD:
-- **D:** the largest vertical gap between the data's cumulative distribution and
-  the normal one.
-- **`p_normal`:** how often a truly normal sample would show a gap at least that
-  large.
-- **`h0`:** `1` when `p_normal < 0.05` (normality rejected), `0` otherwise
-  (not rejected).
-
-It isn't run for discrete parameters such as `noise`. The full explanation, a
-worked example and the test's limitations are in
-[The Kolmogorov-Smirnov test explained](#the-kolmogorov-smirnov-test-explained).
-
-### Discrete parameters
+### 2.7 Discrete parameters (`noise`)
 
 A parameter is treated as **discrete** when every value is a whole number **and**
 it has at most 15 distinct values (`MAX_DISCRETE_LEVELS` in
@@ -413,7 +558,16 @@ the continuous statistics.
 - **Rolling mode share:** the fraction of samples equal to the mode within a
   trailing window. The window is about n/10 samples, kept between 3 and 20.
 
-### Histogram bins and density curves
+Why discrete parameters get separate treatment:
+- **Mean, WM and APD mislead.** With most readings identical, APD is 0 and the
+  mean lands between possible values (e.g. −104.22).
+- **Normality tests don't apply.** Neither K-S nor Shapiro–Wilk is run: whole
+  numbers with many ties can never look like a smooth normal curve, so both tests
+  would reject almost automatically.
+- **The outlier rule respects the resolution.** |x − mode| > max(3σ, 1) never
+  flags the value one step from the mode.
+
+### 2.8 Histogram bins and density curves
 
 - **Bin width** uses NumPy's `auto` rule: the narrower of two widths, so the bins
   adapt to each parameter's spread and sample size. The rule used is shown in the
@@ -424,10 +578,10 @@ the continuous statistics.
   `gaussian_kde`, scaled to counts. It shows the true shape, e.g. two peaks or a
   long tail.
 - **Normal curve** (green, dashed): a normal distribution with mean WM and
-  standard deviation APD, the same one the KS test uses. Where the KDE and this
+  standard deviation APD, the same one the K-S test uses. Where the KDE and this
   curve differ, the data isn't normal.
 
-### Q-Q plot
+### 2.9 Q-Q plot
 
 The sorted values x(i) are plotted against the matching standard-normal quantiles
 z. Normal data follows the line WM + APD·z.
@@ -439,7 +593,10 @@ z. Normal data follows the line WM + APD·z.
 | Points bend away on one side | Skew |
 | A single point far from the line | Outlier |
 
-### Correlation heatmap (Spearman ρ)
+The Shapiro–Wilk statistic W is essentially a number for how straight this plot
+is (see [3.3.4](#334-a-geometric-view-w-measures-how-straight-the-q-q-plot-is)).
+
+### 2.10 Correlation heatmap (Spearman ρ)
 
 Spearman correlation is the Pearson correlation of the **ranks**. It measures
 whether two parameters rise or fall together, without assuming a straight-line
@@ -450,7 +607,7 @@ Values run from −1 (perfectly opposite) through 0 (unrelated) to +1 (perfectly
 together). Pairs are computed on rows where both values exist; fewer than 3 shared
 rows gives "n/a".
 
-### Robust z-scores (overview box plot)
+### 2.11 Robust z-scores (overview box plot)
 
 Each parameter is put on a common, unitless scale:
 
@@ -460,12 +617,48 @@ Each parameter is put on a common, unitless scale:
 On this scale every parameter is centred at 0 with comparable spread, and outliers
 of the continuous parameters lie beyond ±3.
 
-## The Kolmogorov-Smirnov test explained
+---
 
-This section explains what the KS test (`kstest`) does step by step, how to read
+## 3. Normality testing – mathematical foundations
+
+### 3.1 Why normality matters for the thresholds
+
+The acceptance band WM ± 3·APD is meaningful because, **for normal data**, it
+contains 99.73% of units. That means about 0.16 good units flagged per 60 measured,
+essentially none.
+
+If a metric is not normal, that promise breaks:
+- **Heavy tails:** more good units fall outside the band (false rejects), or the
+  band ends up too wide to catch real defects.
+- **Skew:** the band is too tight on one side and too loose on the other.
+
+This is why the normality assessment comes before trusting the thresholds. The
+program runs two normality tests on every continuous parameter: the
+[Kolmogorov–Smirnov test](#32-kolmogorov-smirnov-test), kept as the baseline from
+the original MATLAB code, and the [Shapiro–Wilk test](#33-shapiro-wilk-test), the
+primary check. [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk)
+explains why both are there. Read either result together with the Q-Q plot,
+skewness and kurtosis.
+
+
+How the two tests relate:
+
+| | Kolmogorov–Smirnov (K-S) | Shapiro–Wilk (S-W) |
+|---|---|---|
+| Role | Baseline, kept from the original MATLAB code | Primary normality check |
+| What it compares | The data's cumulative curve with N(WM, APD) | The sorted data with the values a normal sample should have |
+| Statistic | D: the largest vertical gap (0 = perfect) | W: a squared-correlation-like number (1 = perfect) |
+| Needs a centre and spread first? | Yes, WM and APD from the same data | No: W doesn't depend on location or scale |
+| Strength at our sample sizes | Very few false alarms | Detects skew, heavy tails and flat shapes |
+| Weakness | Misses most real departures | Reacts strongly to even one extreme unit |
+| Outputs | `p_normal`, `h0` | W, p-value, `h0` |
+
+### 3.2 Kolmogorov-Smirnov test
+
+This section explains what the K-S test (`kstest`) does step by step, how to read
 its two outputs `h0` and `p_normal`, and where it can mislead you.
 
-### 1. The question it answers
+#### 1. The question it answers
 
 *"If this metric really followed a normal distribution, would a sample like mine
 be unusual?"*
@@ -478,7 +671,7 @@ The test never proves that data is normal. It can only find evidence that it
 | H₀ (null) | The values come from a normal distribution with mean WM and standard deviation APD |
 | H₁ (alternative) | They come from some other distribution |
 
-### 2. Why it compares cumulative distributions, not histograms
+#### 2. Why it compares cumulative distributions, not histograms
 
 A histogram depends on the choice of bins: the same data can look normal with one
 bin width and lumpy with another. The **cumulative distribution function (CDF)**
@@ -497,7 +690,7 @@ If the data is normal, the staircase hugs the S-curve and the gaps between them
 are small. You can see both curves in the *Empirical CDF vs. normal* plot on every
 continuous page.
 
-### 3. The test statistic D: the largest gap
+#### 3. The test statistic D: the largest gap
 
 ```math
 D_n = \sup_{z} \left| F_n(z) - \Phi(z) \right|
@@ -523,7 +716,7 @@ D_n = \max\left(D^{+},\, D^{-}\right)
   staircase is **above** the curve).
 - **D⁻:** the data has fewer (the staircase is **below** the curve).
 
-### 4. Worked example: `clock` in `reference_data.xlsx`
+#### 4. Worked example: `clock` in `reference_data.xlsx`
 
 The six `clock` values have WM = 14.476 and APD = 0.727. Each value is
 standardised, and the staircase is compared with Φ just before and just after its
@@ -545,7 +738,7 @@ normal model expects only 0.1% of units that low. The question is whether a
 33-point disagreement is surprising for a sample of only six. Section 6 answers
 it.
 
-### 5. Why one yardstick works for every distribution
+#### 5. Why one yardstick works for every distribution
 
 D would be useless if its typical size depended on the distribution being tested.
 It doesn't, thanks to the **probability integral transform**: if X really follows
@@ -557,7 +750,7 @@ So the behaviour of D when H₀ is true depends **only on n**. That is why one t
 of critical values (or one formula) serves every KS test. The test is
 **distribution-free**.
 
-### 6. From D to a p-value
+#### 6. From D to a p-value
 
 **p-value.** `p_normal` answers: *if the data really were normal, how often would
 a sample of this size show a gap at least as large as the one observed?*
@@ -592,7 +785,7 @@ six would show a gap this large. So `h0 = 0`, normality is not rejected.
 Note how much room small samples get. With six values, the curves may disagree by
 up to 52 percentage points before the test objects.
 
-### 7. The decision: `h0`
+#### 7. The decision: `h0`
 
 | `h0` | Condition | Meaning |
 |---|---|---|
@@ -610,7 +803,7 @@ accept, and two kinds of mistake are possible:
 The chance of correctly detecting a non-normal metric is called the test's
 **power**. It grows with sample size and with how far the data departs from normal.
 
-### 8. What the KS test is sensitive to, and what it misses
+#### 8. What the KS test is sensitive to, and what it misses
 
 **It looks hardest at the middle of the distribution.** The random wobble of the
 staircase is largest at the median and small in the tails. Its standard deviation
@@ -630,7 +823,7 @@ worst**, and in quality assurance those are often what matters most.
 1/n (0.017 for n = 60). The KS test is therefore no outlier detector; that is the
 job of the WM ± 3·APD band.
 
-### 9. How this program's setup affects the test
+#### 9. How this program's setup affects the test
 
 - **The reference normal is fitted to the same data.** WM and APD are estimated
   from the values being tested, so the model curve is already pulled toward the
@@ -642,58 +835,34 @@ job of the WM ± 3·APD band.
   outliers from distorting the model curve. Outliers then show up as large z
   values (serials 201 and 144 above sit at z ≈ −3.7 and −3.0).
 - **APD = 0 fallback.** If APD is 0, σ is used instead (see
-  [When APD is 0](#when-apd-is-0-console-warning)).
+  [When APD is 0](#241-when-apd-is-0-console-warning)).
 - **Not used for discrete data.** The test assumes continuous data. Integer
   metrics such as `noise` have many tied values, so their staircase moves in a
   few big jumps and the test would reject almost automatically. It is skipped
   for them.
 
-### 10. How reliable is it here? (simulation)
+#### 10. How reliable is it here? (simulation)
 
-To measure the real behaviour, many random samples were generated with a known
-shape and rounded to 2 decimal places like the real data. Each was run through
-this program's KS test and three alternatives. The table shows how often each
-method **rejected normality** (seed 2, 800 samples per cell):
+This question turned out to be decisive for the project. Measuring the test's
+real error rates on samples of known shape showed that, in this program's setup,
+K-S almost never raises a false alarm but **misses most real departures from
+normality**: with 60 units it missed 83.6% of skewed and 99.4% of heavy-tailed
+samples. The experiment, the full error-rate table and the comparison with
+Shapiro–Wilk are in
+[Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk). This finding
+is why the program now also runs the [Shapiro–Wilk test](#33-shapiro-wilk-test).
 
-| Data actually is … | n | This program (KS, WM/APD) | KS with mean/σ | Shapiro–Wilk | Anderson–Darling |
-|---|---|---|---|---|---|
-| Normal (should reject ≈ 5%) | 20 | 3% | 0% | 4% | 5% |
-| Heavy-tailed (t, 3 d.f.) | 20 | 3% | 3% | 34% | 32% |
-| Skewed (log-normal) | 20 | 5% | 4% | 68% | 61% |
-| Flat (uniform) | 20 | 7% | 0% | 19% | 16% |
-| Normal (should reject ≈ 5%) | 60 | 0% | 0% | 4% | 5% |
-| Heavy-tailed (t, 3 d.f.) | 60 | 1% | 12% | 71% | 67% |
-| Skewed (log-normal) | 60 | 17% | 32% | 99% | 99% |
-| Flat (uniform) | 60 | 3% | 0% | 85% | 69% |
-
-With 6 values (like `reference_data.xlsx`) this program rejected in under 1% of
-cases whatever the true shape.
-
-What this means:
-
-- **False alarms are rare.** When this program says "not normal" (`h0 = 1`), take
-  it seriously: the data is very likely not normal.
-- **Missed departures are common.** `h0 = 0` is **weak evidence**. Even with 60
-  units, clearly heavy-tailed or flat data passed more than 95% of the time.
-- **Better tools exist for the normality goal.** Shapiro–Wilk and Anderson–Darling
-  keep the false-alarm rate near 5% while detecting real departures far more often.
-  Anderson–Darling in particular weights the tails more heavily, where QA
-  thresholds live.
-
-The simulation can be reproduced with SciPy (`scipy.stats.shapiro`,
-`scipy.stats.anderson`) and `statistical_data.statistical_data`.
-
-### 11. Reading the result together with the plots
+#### 11. Reading the result together with the plots
 
 | KS result | Q-Q plot / histogram | Conclusion |
 |---|---|---|
 | `h0 = 1` | Clear curve or skew | Not normal. Treat the 3·APD thresholds with care |
 | `h0 = 1` | Looks straight, large n | Possibly a small deviation that a large sample can detect; judge whether it matters in practice |
 | `h0 = 0` | Straight line, symmetric histogram, skewness and kurtosis near 0 | Consistent with normal |
-| `h0 = 0` | Curved ends, long tail, or skewness/kurtosis far from 0 | Probably **not** normal; the test lacked power (section 10) |
+| `h0 = 0` | Curved ends, long tail, or skewness/kurtosis far from 0 | Probably **not** normal; the test lacked power (section 10). Check Shapiro–Wilk |
 | `h0 = 0` | Few samples (under ~20) | Inconclusive; collect more data |
 
-### 12. Other assumptions to keep in mind
+#### 12. Other assumptions to keep in mind
 
 - **Independent, identically distributed samples.** The test assumes every unit
   comes from the same, unchanging process. A drift over production order (visible
@@ -706,56 +875,340 @@ The simulation can be reproduced with SciPy (`scipy.stats.shapiro`,
 - **Sample size.** With very few units the test can hardly reject anything. With
   very many it flags deviations too small to matter.
 
-### Why normality matters for the thresholds
+### 3.3 Shapiro-Wilk test
 
-The acceptance band WM ± 3·APD is meaningful because, **for normal data**, it
-contains 99.73% of units. That means about 0.16 good units flagged per 60 measured,
-essentially none.
+The Shapiro–Wilk test (Shapiro & Wilk, 1965) is the program's primary normality
+check. Its outputs are the statistic **W**, the **p-value**, and the decision
+**h0** at α = 0.05, shown on each continuous page, on the summary page and in the
+report.
 
-If a metric is not normal, that promise breaks:
-- **Heavy tails:** more good units fall outside the band (false rejects), or the
-  band ends up too wide to catch real defects.
-- **Skew:** the band is too tight on one side and too loose on the other.
+#### 3.3.1 The question it answers
 
-This is why the normality assessment comes before trusting the thresholds, and
-why, given section 10, the Q-Q plot and skewness/kurtosis should always be read
-alongside `h0`.
+*"Could these values come from **some** normal distribution, whatever its mean
+and standard deviation?"*
 
-## Sample data generator
+| Hypothesis | Statement |
+|---|---|
+| H₀ (null) | The values come from a normal distribution with unknown mean and standard deviation |
+| H₁ (alternative) | They come from some other distribution |
 
-`create_dummy_excel.py` writes a reproducible test file, `sample_measurements.xlsx`.
-It uses the same layout as `reference_data.xlsx` (table at B3, columns `serial`,
-`clock`, `p70`, `p140`, `noise`, `sfdr`) and has 60 rows.
+Unlike the K-S setup in this program, nothing has to be estimated before the
+test: Shapiro–Wilk tests the normal **shape** directly.
 
-The distributions:
-- **`clock`:** normal with mean 13.0 and std 0.9, kept between 11 and 15 (values
-  outside are redrawn), rounded to 2 decimal places;
-- **`p70`, `p140`, `sfdr`:** normal distributions modelled on the reference data,
-  rounded to 2 decimal places;
-- **`noise`:** whole numbers, mostly −104, some −105, and occasionally −103.
+#### 3.3.2 The intuition: two ways to measure the spread
 
-The edge cases:
-- an outlier in `clock` (row 4, value 20.00);
-- blank cells in `clock` and `p140`;
-- a text entry (`N/A`) in `p70`;
-- serials with leading zeros (e.g. `020`).
+Shapiro–Wilk estimates the spread of the data twice and compares the results:
 
-```bash
-python create_dummy_excel.py
+1. **From the order of the values.** If the data is normal, the sorted values
+   x(1) ≤ … ≤ x(n) sit at predictable relative positions: for n = 60 the smallest
+   is expected about 2.3 standard deviations below the centre, the next one
+   slightly less, and so on. A weighted combination of the sorted values, which
+   compares the largest with the smallest, the second-largest with the
+   second-smallest, and so on, then gives an estimate of σ that is only right
+   **if the data really is normal**.
+2. **The ordinary way:** the sum of squared deviations from the mean, which
+   estimates σ for any distribution.
+
+If the data is normal, the two estimates agree and W is close to 1. If the shape
+is wrong (a long tail, a skew, a flat shape or extreme values), the order-based
+estimate disagrees with the ordinary one and W drops.
+
+#### 3.3.3 The W statistic
+
+```math
+W = \frac{\left( \sum_{i=1}^{n} a_i \, x_{(i)} \right)^2}{\sum_{i=1}^{n} \left( x_i - \bar{x} \right)^2}
 ```
 
-Options: `python create_dummy_excel.py my_file.xlsx --rows 100 --seed 7`.
+- **Numerator:** the squared order-based estimate. The weights aᵢ come from the
+  expected values m of the sorted values of a standard normal sample, and their
+  covariance matrix V:
 
-## Project files
+```math
+a = \frac{V^{-1} m}{\sqrt{m^{\top} V^{-1} V^{-1} m}}
+```
 
-| File | Purpose |
+- **Denominator:** (n − 1)·s², the ordinary sum of squares.
+- **Range:** 0 < W ≤ 1. W = 1 only for data that lines up perfectly with normal
+  expectations.
+
+The weights are antisymmetric (aᵢ = −a(n+1−i)), so the numerator is a weighted
+sum of **differences between opposite ends** of the sorted data:
+
+```math
+\sum_{i=1}^{n} a_i \, x_{(i)} = \sum_{i=1}^{\lfloor n/2 \rfloor} a_{n+1-i} \left( x_{(n+1-i)} - x_{(i)} \right)
+```
+
+The outermost pair gets the largest weight. That is why Shapiro–Wilk reacts to
+the tails, where QA limits live, and why a single extreme unit changes W a lot.
+
+W is unchanged if every value is shifted or multiplied by a constant. The test
+therefore needs no estimated centre or spread, and avoids the problem that makes
+the K-S setup conservative ([3.2, step 9](#9-how-this-programs-setup-affects-the-test)).
+
+#### 3.3.4 A geometric view: W measures how straight the Q-Q plot is
+
+The Q-Q plot draws the sorted values against the normal scores m. For normal data
+the points fall on a straight line. W behaves like the **squared correlation** of
+those points (its close relative, the Shapiro–Francia statistic, is exactly that
+squared correlation):
+
+| W | Q-Q plot |
 |---|---|
-| `main.py` | Command line: loads the file, runs the analysis, prints results, opens/exports dashboards |
-| `load_excel.py` | Finds and reads the measurement table |
-| `statistical_data.py` | Continuous and discrete statistics, automatic type detection |
-| `weighted_mean.py` | Weighted Mean (WM) |
-| `absolute_pairwise_difference.py` | APD (Sₙ) |
-| `dashboards.py` | Page drawing, the single-window viewer with navigation, Save and export |
-| `thresholds_report.py` | Thresholds & outliers Excel report |
-| `create_dummy_excel.py` | Test data generator |
-| `reference_data.xlsx` | Real reference measurements |
+| Close to 1 | Points on a straight line |
+| Clearly below 1 | Points bend away: a curve (skew), an S-shape (heavy or light tails), or one point far off (outlier) |
+
+So W is a single number for what the eye judges in the Q-Q plot, and the Q-Q plot
+shows **why** W is low.
+
+#### 3.3.5 Worked example: `clock` in `reference_data.xlsx`
+
+The six sorted values are 11.80, 12.30, 14.40, 14.60, 14.90, 15.01, with mean
+13.835 and sum of squares Σ(x − x̄)² = 9.917. For n = 6 the published weights are
+a₆ = 0.6431, a₅ = 0.2806, a₄ = 0.0875:
+
+| Pair | Difference | Weight | Contribution |
+|---|---|---|---|
+| x(6) − x(1) = 15.01 − 11.80 | 3.21 | 0.6431 | 2.0644 |
+| x(5) − x(2) = 14.90 − 12.30 | 2.60 | 0.2806 | 0.7296 |
+| x(4) − x(3) = 14.60 − 14.40 | 0.20 | 0.0875 | 0.0175 |
+| **Sum** | | | **2.8114** |
+
+W = 2.8114² / 9.917 = 7.904 / 9.917 = **0.797** (SciPy: 0.797, p = 0.055).
+
+The two low values (11.80 and 12.30) sit far from the four between 14.4 and 15.0.
+The order-based estimate of the spread is then much smaller than the ordinary
+one, so W is well below 1. With p = 0.055 the test only just fails to reject
+normality, while the K-S test on the same six values gives p = 0.428
+([3.2, step 6](#6-from-d-to-a-p-value)).
+
+**One extreme unit.** In `sample_measurements.xlsx` (59 valid `clock` values) the
+planted value 20.00 (serial 361) gives W = 0.664 and p ≈ 2·10⁻¹⁰: normality
+rejected. Without that one unit, W = 0.972 and p = 0.20: not rejected. K-S passes
+the version with the unit (p = 0.50).
+
+#### 3.3.6 From W to a p-value
+
+The distribution of W under H₀ has no simple formula. SciPy (`scipy.stats.shapiro`)
+uses **Royston's algorithm** (AS R94, 1995), valid for 3 ≤ n ≤ 5000:
+
+1. **Transform W** so that the result is approximately normal. For n ≥ 12:
+
+```math
+y = \ln\left(1 - W\right)
+```
+
+   For 4 ≤ n ≤ 11 a slightly different transform, y = −ln(γ − ln(1 − W)), is
+   used, with γ depending on n. For n = 3 the p-value is exact.
+
+2. **Standardise** with a mean μ(n) and standard deviation σ(n) that Royston
+   fitted as polynomials in ln n:
+
+```math
+z = \frac{y - \mu(n)}{\sigma(n)}
+```
+
+3. **The p-value** is the upper tail of the standard normal distribution:
+
+```math
+p = 1 - \Phi(z)
+```
+
+A **small W** gives a large y, a large z, and therefore a **small p**. Typical
+values of W depend on n: small samples naturally give lower W even for normal
+data. Judge the result by p, not by W alone.
+
+#### 3.3.7 The decision: `h0` for Shapiro–Wilk
+
+| `h0` | Condition | Meaning |
+|---|---|---|
+| `1` | `p < 0.05` | Normality **rejected**: the sorted values don't line up the way normal data does |
+| `0` | `p ≥ 0.05` | Normality **not rejected**: the data is compatible with a normal distribution. Still not proof |
+
+#### 3.3.8 Reading Shapiro–Wilk with the Q-Q plot
+
+| S-W result | Q-Q plot | Conclusion |
+|---|---|---|
+| `h0 = 0` | Straight line | Consistent with normal; the ±3·APD limits can be used as intended |
+| `h0 = 1` | Smooth curve or S-shape | Genuinely not normal (skew or tails). Treat the limits with care |
+| `h0 = 1` | Straight line except one or two far points | The bulk is normal; a few extreme units cause the rejection. Look them up in the Outliers sheet: if they are faulty units, the limits for the rest are fine |
+| `h0 = 1` | Looks straight, very large n | A deviation too small to see; judge whether it matters in practice |
+| `h0 = 0` | Few samples (under ~20) | Weak evidence either way; collect more data |
+
+#### 3.3.9 Strengths and caveats
+
+- **Uses all the data.** Every sorted value contributes, weighted by where a
+  normal sample would place it, instead of the single largest gap that K-S uses.
+- **No fitted parameters.** Location and scale invariance means the p-value keeps
+  its intended false-alarm rate (about 5%, see
+  [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk)).
+- **Sensitive to extreme units.** One outlier can be enough to reject normality.
+  That is information, not an error, but check the Outliers sheet before
+  concluding that the whole process is non-normal.
+- **Very large samples** detect deviations too small to matter.
+- **Resolution.** Values rounded to 0.01 create ties. This is harmless while the
+  spread is much larger than the rounding step, which is true for all continuous
+  parameters here. Integer `noise` is not tested.
+- **Sample size range:** computed for n ≥ 3; SciPy's p-value is reliable up to
+  n = 5000.
+
+---
+
+## 4. Methodological evolution: why we added Shapiro-Wilk
+
+This chapter records how the normality assessment evolved, and the evidence
+behind it.
+
+### 4.1 The starting point: K-S only
+
+The original MATLAB code tested normality with one line,
+`[h0, p_normal] = kstest((x - WM)/APD)`: the Kolmogorov–Smirnov test, with each
+value standardised by the robust centre WM and spread APD of the same sample. The
+Python port kept this exactly, so results could be compared with the MATLAB
+version.
+
+The project's purpose (evaluate normality, then set thresholds that are only
+meaningful for normal data) raised a question the test had never been asked:
+**how often is it wrong on samples like ours?**
+
+### 4.2 How to judge a normality test: Type I and Type II errors
+
+| | Metric really normal | Metric really **not** normal |
+|---|---|---|
+| Test says "not normal" (`h0 = 1`) | **Type I error**, false positive. Should happen at the chosen α = 5% | Correct detection. Its rate is the test's **power** |
+| Test says "normal" (`h0 = 0`) | Correct | **Type II error**, false negative: a non-normal metric passes. Rate = 1 − power |
+
+What each error costs in QA:
+- **Type I (false alarm):** a well-behaved metric is flagged as non-normal and
+  investigated unnecessarily. Annoying, but safe.
+- **Type II (missed departure):** a skewed or heavy-tailed metric is accepted as
+  normal, and its ±3·APD limits are trusted although their 99.7% coverage
+  doesn't hold. Good units get rejected, or real defects slip through. This is
+  the **costlier** error for this project.
+
+A useful test keeps Type I near α **and** keeps Type II low.
+
+### 4.3 The experiment
+
+Error rates can't be read off one dataset, because the true shape of real data is
+unknown. They are measured by simulation:
+
+1. Draw random samples whose true shape is known, on the `clock` scale (around
+   13, spread about 0.9):
+   - **normal**, to measure the Type I error;
+   - **skewed** (log-normal), **heavy-tailed** (Student t, 3 degrees of freedom)
+     and **flat** (uniform), to measure the Type II error.
+2. Round every value to 2 decimal places, like the real measurements.
+3. Run each sample through `statistical_data()`, the same code the analysis uses,
+   and record whether each test rejects normality at α = 0.05.
+4. Repeat 2000 times per shape and sample size: n = 6 (like
+   `reference_data.xlsx`), 20, and 60 (a typical lot).
+
+```bash
+python simulate_normality_tests.py --reps 2000 --seed 2026
+```
+
+### 4.4 Results
+
+"Rejects" is how often the test said "not normal". For the normal shape that is
+the Type I error; for the other shapes it is the power, and the Type II error is
+100% minus it.
+
+| True shape | n | K-S rejects | S-W rejects | Error measured | K-S | S-W |
+|---|---|---|---|---|---|---|
+| Normal | 6 | 0.1% | 4.2% | Type I (false alarm) | 0.1% | 4.2% |
+| Normal | 20 | 2.8% | 5.1% | Type I (false alarm) | 2.8% | 5.1% |
+| Normal | 60 | 0.3% | 4.5% | Type I (false alarm) | 0.3% | 4.5% |
+| Skewed (log-normal) | 6 | 0.4% | 15.5% | Type II (missed) | 99.6% | 84.5% |
+| Skewed (log-normal) | 20 | 6.0% | 65.3% | Type II (missed) | 94.0% | 34.7% |
+| Skewed (log-normal) | 60 | 16.4% | 98.9% | Type II (missed) | 83.6% | 1.1% |
+| Heavy-tailed (t, 3 d.f.) | 6 | 0.0% | 11.4% | Type II (missed) | 100.0% | 88.6% |
+| Heavy-tailed (t, 3 d.f.) | 20 | 3.3% | 32.9% | Type II (missed) | 96.7% | 67.1% |
+| Heavy-tailed (t, 3 d.f.) | 60 | 0.6% | 70.3% | Type II (missed) | 99.4% | 29.7% |
+| Flat (uniform) | 6 | 1.0% | 6.1% | Type II (missed) | 99.0% | 93.9% |
+| Flat (uniform) | 20 | 8.3% | 20.4% | Type II (missed) | 91.7% | 79.6% |
+| Flat (uniform) | 60 | 2.8% | 86.9% | Type II (missed) | 97.2% | 13.1% |
+
+**At n = 60, the typical lot size:**
+
+| True shape | Error measured | K-S | Shapiro–Wilk |
+|---|---|---|---|
+| Normal | Type I (false alarm) | 0.3% | 4.5% |
+| Skewed | Type II (missed) | **83.6%** | 1.1% |
+| Heavy-tailed | Type II (missed) | **99.4%** | 29.7% |
+| Flat | Type II (missed) | **97.2%** | 13.1% |
+| | Power against skew / heavy tails / flat | 16.4% / 0.6% / 2.8% | 98.9% / 70.3% / 86.9% |
+
+What the experiment showed:
+- **K-S almost never raises a false alarm** (0.1–2.8%, below the nominal 5%).
+- **But K-S has a severe Type II problem.** With 60 units it passed 83.6% of
+  skewed and 99.4% of heavy-tailed samples. A K-S "normal" carried almost no
+  information.
+- **Shapiro–Wilk keeps false alarms at the intended level** (4.2–5.1%) and
+  catches 98.9% of skewed and 70.3% of heavy-tailed samples at n = 60.
+- **With 6 units, neither test can do much.** K-S rejected almost nothing;
+  Shapiro–Wilk caught 6–16% of the non-normal shapes. Six units are not enough to
+  judge normality.
+
+### 4.5 Why K-S misses so much here
+
+1. **Parameters estimated from the same sample.** The reference curve N(WM, APD)
+   is fitted to the data before being compared with it, so the gap D comes out
+   small and the p-value too large (the Lilliefors effect,
+   [3.2, step 9](#9-how-this-programs-setup-affects-the-test)). The test becomes
+   conservative: few false alarms, but also few detections.
+2. **One number from the middle.** D is the single largest gap, which usually
+   occurs near the centre of the distribution, where the staircase wobbles most.
+   Tail differences, exactly what skew and heavy tails produce, rarely determine D
+   ([3.2, step 8](#8-what-the-ks-test-is-sensitive-to-and-what-it-misses)).
+3. **Robust standardisation.** WM and APD ignore the tails by design. That is
+   ideal for outlier limits, but it makes the fitted curve follow the bulk of the
+   data, so tail problems show up less in D.
+
+### 4.6 Why Shapiro–Wilk closes the gap
+
+1. **No estimation step.** W doesn't depend on location or scale, so its p-value
+   keeps the intended 5% false-alarm rate.
+2. **Uses every sorted value**, with the most weight on the extremes, so skew and
+   tail problems change W directly.
+3. **Well-documented power:** in comparative studies it is among the most
+   powerful general normality tests for small and moderate samples, the sizes
+   this project works with.
+
+### 4.7 The decision: K-S + Shapiro-Wilk
+
+The project standardises on **two** tests for every continuous parameter:
+
+| Test | Role |
+|---|---|
+| **Shapiro–Wilk** | **Primary** normality check: decides whether the ±3·APD limits can be trusted as 99.7% bands |
+| **Kolmogorov–Smirnov** | **Baseline**, unchanged from the original MATLAB code, so results stay comparable with earlier analyses |
+
+Reading them together:
+
+| K-S | S-W | Interpretation | Action |
+|---|---|---|---|
+| normal | normal | Consistent with normal | Use the limits as intended |
+| normal | **not normal** | The common case: S-W saw what K-S can't (skew, tails, extreme units) | Trust S-W. Check the Q-Q plot and the Outliers sheet: if one or two faulty units explain it, the limits for the rest are fine; if the whole curve bends, treat the limits with care |
+| **not normal** | **not normal** | Clearly not normal | Treat the limits with care; investigate the process (drift, mixed batches) |
+| **not normal** | normal | Rare: one of K-S's few false alarms, or a gap in the middle of the distribution | Look at the CDF plot; rely mainly on S-W |
+
+Discrete parameters such as `noise` get neither test ([2.7](#27-discrete-parameters-noise)).
+
+**Applied to the sample file:** `clock` is the second row of this table. K-S says
+normal (p = 0.50), Shapiro–Wilk says not normal (p ≈ 2·10⁻¹⁰). The Q-Q plot and
+the Outliers sheet show the cause is a single unit (serial 361, 20.00); without
+it Shapiro–Wilk passes (p = 0.20).
+
+### 4.8 Remaining limitations
+
+- **Sample size.** With fewer than ~20 units both tests have little power. The
+  report flags limits from fewer than 30 units as unreliable.
+- **Outlier sensitivity of S-W.** A single faulty unit can produce "not normal".
+  Always check the Outliers sheet and the Q-Q plot before concluding that the
+  process itself is non-normal.
+- **Several metrics at once.** With four continuous metrics, each tested at 5%,
+  the chance of at least one false Shapiro–Wilk alarm is about 1 − 0.95⁴ ≈ 18.5%,
+  even if all are normal.
+- **Independence.** Both tests assume every unit comes from the same stable
+  process. Drift over production order or mixed batches breaks this; check the
+  *Data vs. sample* plot.
