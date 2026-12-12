@@ -36,7 +36,7 @@ def rejection_rates(shape, n, reps, rng):
     for _ in range(reps):
         values = np.round(SHAPES[shape](rng, n), 2)
         st = statistical_data(values, "sim")
-        ks += st.h0 == 1
+        ks += st.ks_h0 == 1
         sw += st.sw_h0 == 1
     return ks / reps, sw / reps
 

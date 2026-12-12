@@ -254,7 +254,7 @@ The **statistics panel** lists:
 - **spread:** σ, APD, min/max;
 - **shape:** skewness, excess kurtosis;
 - **outliers:** the band, count and serials;
-- **normality, Kolmogorov–Smirnov:** D, `p_normal` and `h0`;
+- **normality, Kolmogorov–Smirnov:** D, p-value and `h0`;
 - **normality, Shapiro–Wilk:** W, p-value and `h0`.
 
 #### Discrete parameter page
@@ -326,8 +326,8 @@ data appears as `skipped`, with the reason in the Note column.
 | Rule | `WM ± 3·APD` (or `WM ± 3·sigma`) | `mode ± max(3·sigma, 1)` |
 | Outliers, Outlier % | Units outside the limits (highlighted when above 0) | Same |
 | Mode share | – | Fraction of units at the mode |
-| KS D, KS p_normal, Normal? (KS) | Kolmogorov–Smirnov result | `n/a (discrete)` |
-| S-W W, S-W p, Normal? (S-W) | Shapiro–Wilk result | `n/a (discrete)` |
+| K-S D, K-S p-value, Normal? (K-S) | Kolmogorov–Smirnov result | `n/a (discrete)` |
+| S-W W, S-W p-value, Normal? (S-W) | Shapiro–Wilk result | `n/a (discrete)` |
 | Note | E.g. `APD = 0, limits use sigma`, `not normal by Shapiro-Wilk - check the Q-Q plot before relying on the limits`, `only 6 samples - limits unreliable` (under 30 samples) | Same |
 
 #### Sheet `Outliers`: one row per flagged value
@@ -651,12 +651,18 @@ How the two tests relate:
 | Needs a centre and spread first? | Yes, WM and APD from the same data | No: W doesn't depend on location or scale |
 | Strength at our sample sizes | Very few false alarms | Detects skew, heavy tails and flat shapes |
 | Weakness | Misses most real departures | Reacts strongly to even one extreme unit |
-| Outputs | `p_normal`, `h0` | W, p-value, `h0` |
+| Outputs | D, p-value, `h0` | W, p-value, `h0` |
 
 ### 3.2 Kolmogorov-Smirnov test
 
 This section explains what the K-S test (`kstest`) does step by step, how to read
-its two outputs `h0` and `p_normal`, and where it can mislead you.
+its outputs (the statistic D, the p-value and `h0`), and where it can mislead you.
+
+**About the name `p_normal`.** The original MATLAB code called the K-S p-value
+`p_normal` (`[h0, p_normal] = kstest(...)`). This program calls it the
+**K-S p-value**, in line with the **S-W p-value** of Shapiro–Wilk: both are
+ordinary p-values. Despite the old name, it is **not** the probability that the
+data is normal; step 6 explains what it measures.
 
 #### 1. The question it answers
 
@@ -752,7 +758,7 @@ of critical values (or one formula) serves every KS test. The test is
 
 #### 6. From D to a p-value
 
-**p-value.** `p_normal` answers: *if the data really were normal, how often would
+**p-value.** The p-value answers: *if the data really were normal, how often would
 a sample of this size show a gap at least as large as the one observed?*
 
 ```math
@@ -789,8 +795,8 @@ up to 52 percentage points before the test objects.
 
 | `h0` | Condition | Meaning |
 |---|---|---|
-| `1` | `p_normal < 0.05` | Normality **rejected**: a gap this large would be rare (under 5%) if the data were normal |
-| `0` | `p_normal ≥ 0.05` | Normality **not rejected**: the data is *compatible* with normal. That isn't proof that it is normal |
+| `1` | `p < 0.05` | Normality **rejected**: a gap this large would be rare (under 5%) if the data were normal |
+| `0` | `p ≥ 0.05` | Normality **not rejected**: the data is *compatible* with normal. That isn't proof that it is normal |
 
 This follows MATLAB's `[h, p] = kstest(...)`. α = 0.05 is the false-alarm rate you
 accept, and two kinds of mistake are possible:
@@ -1062,9 +1068,9 @@ behind it.
 
 The original MATLAB code tested normality with one line,
 `[h0, p_normal] = kstest((x - WM)/APD)`: the Kolmogorov–Smirnov test, with each
-value standardised by the robust centre WM and spread APD of the same sample. The
-Python port kept this exactly, so results could be compared with the MATLAB
-version.
+value standardised by the robust centre WM and spread APD of the same sample
+(`p_normal` is what this program calls the K-S p-value). The Python port kept
+this exactly, so results could be compared with the MATLAB version.
 
 The project's purpose (evaluate normality, then set thresholds that are only
 meaningful for normal data) raised a question the test had never been asked:

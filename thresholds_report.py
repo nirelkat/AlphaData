@@ -76,11 +76,11 @@ def thresholds_table(results, order, skipped=()):
             "Outliers": count,
             "Outlier %": count / st.n if st.n else np.nan,
             "Mode share": st.mode_share if st.kind == "discrete" else np.nan,
-            "KS D": st.ks_statistic if st.kind == "continuous" else np.nan,
-            "KS p_normal": st.p_normal if st.kind == "continuous" else np.nan,
-            "Normal? (KS)": _normal_text(st, "h0"),
+            "K-S D": st.ks_statistic if st.kind == "continuous" else np.nan,
+            "K-S p-value": st.ks_p if st.kind == "continuous" else np.nan,
+            "Normal? (K-S)": _normal_text(st, "ks_h0"),
             "S-W W": st.sw_statistic if st.kind == "continuous" else np.nan,
-            "S-W p": st.sw_p if st.kind == "continuous" else np.nan,
+            "S-W p-value": st.sw_p if st.kind == "continuous" else np.nan,
             "Normal? (S-W)": _normal_text(st, "sw_h0"),
             "Note": _note(st),
         })
@@ -150,7 +150,7 @@ def write_report(path, test, results, order, source, skipped=(), serial_column="
         _format_sheet(writer.sheets["Thresholds"], thresholds,
                       percent=("Outlier %", "Mode share"),
                       integer=("Valid samples", "Missing / text", "Outliers"),
-                      pvalue=("KS p_normal", "S-W p"),
+                      pvalue=("K-S p-value", "S-W p-value"),
                       highlight="Outliers")
         if not outliers.empty:
             _format_sheet(writer.sheets["Outliers"], outliers,
@@ -188,10 +188,13 @@ def _info_frame(source, rows, thresholds, outliers):
          "raises false alarms but misses most real departures from normality. "
          f"Shapiro-Wilk (alpha = {SW_ALPHA}): the primary normality check, far more "
          "sensitive to skew and heavy tails at these sample sizes; also reacts strongly "
-         "to even a single extreme unit. 'yes' = normality not rejected, 'no' = rejected. "
+         "to even a single extreme unit. Both report a p-value: how often a truly normal "
+         "sample would deviate at least this much (not the probability that the data is "
+         "normal). Normality is rejected when the p-value is below 0.05. "
+         "'yes' = normality not rejected, 'no' = rejected. "
          "Discrete parameters are not tested."),
         ("When the tests disagree",
-         "S-W 'no' with KS 'yes' is the common case: trust S-W, then look at the Q-Q plot "
+         "S-W 'no' with K-S 'yes' is the common case: trust S-W, then look at the Q-Q plot "
          "and the Outliers sheet - one extreme unit can be the whole reason. "
          "See the README chapter 'Methodological evolution'."),
         ("How to read the limits",

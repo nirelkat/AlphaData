@@ -134,8 +134,8 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
         xs = np.linspace(sorted_x[0], sorted_x[-1], 200)
         ax_cdf.plot(xs, stats.norm.cdf(xs, st.wm, st.scale), color=WM_COLOR, lw=1.6,
                     ls="--", label=f"normal CDF (WM, {st.scale_name})")
-        ax_cdf.set_title(f"Empirical CDF vs. normal  (KS: D = {st.ks_statistic:.3f}, "
-                         f"p = {st.p_normal:.3g})")
+        ax_cdf.set_title(f"Empirical CDF vs. normal  (K-S: D = {st.ks_statistic:.3f}, "
+                         f"p-value = {st.ks_p:.3g})")
     else:
         ax_cdf.set_title("Empirical CDF")
     ax_cdf.set_xlabel(st.name)
@@ -157,7 +157,7 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
                    label=f"normal reference: WM + {st.scale_name}·z")
     if np.isfinite(st.sw_statistic):
         ax_qq.set_title(f"Normal Q-Q plot  (Shapiro–Wilk: W = {st.sw_statistic:.3f}, "
-                        f"p = {st.sw_p:.3g})")
+                        f"p-value = {st.sw_p:.3g})")
     else:
         ax_qq.set_title("Normal Q-Q plot")
     ax_qq.set_xlabel("Theoretical normal quantile (z)")
@@ -187,8 +187,8 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
         ("Serials", _serial_list(out_serials)),
         ("Normality: Kolmogorov–Smirnov (α = 0.05)", None),
         ("D statistic", _f(st.ks_statistic)),
-        ("p_normal", _f(st.p_normal, 3, g=True)),
-        ("h0", _h0_text(st.h0)),
+        ("p-value", _f(st.ks_p, 3, g=True)),
+        ("h0", _h0_text(st.ks_h0)),
         ("Normality: Shapiro–Wilk (α = 0.05)", None),
         ("W statistic", _f(st.sw_statistic)),
         ("p-value", _f(st.sw_p, 3, g=True)),
@@ -327,7 +327,7 @@ def discrete_dashboard(fig, values, serials, st, page_label, source):
         ("Share", f"{len(out_serials) / st.n:.1%}"),
         ("Serials", _serial_list(out_serials)),
         ("Normality", None),
-        ("KS / Shapiro–Wilk", "not applied"),
+        ("K-S / Shapiro–Wilk", "not applied"),
         ("Reason", "integer data"),
     ])
     return fig
@@ -363,12 +363,12 @@ def summary_dashboard(fig, test, results, parameter_order, page_label, source):
         s = results[name]
         rows.append([name, s.n, _f(s.average), _f(s.median), _f(s.wm), _f(s.sigma),
                      _f(s.apd), _f(s.skewness, 2),
-                     _f(s.p_normal, 3, g=True), _normal_verdict(s.h0),
+                     _f(s.ks_p, 3, g=True), _normal_verdict(s.ks_h0),
                      _f(s.sw_p, 3, g=True), _normal_verdict(s.sw_h0),
                      int(s.outliers.sum())])
     if rows:
         labels = ["Parameter", "n", "Mean", "Median", "WM", "σ", "APD", "Skew",
-                  "KS p", "KS\nnormal?", "S-W p", "S-W\nnormal?", "Outliers"]
+                  "K-S p", "K-S\nnormal?", "S-W p", "S-W\nnormal?", "Outliers"]
         table = ax_cont.table(cellText=rows, colLabels=labels, loc="upper center",
                               cellLoc="center", bbox=[0, 0.05, 1, 0.9])
         _style_table(table)

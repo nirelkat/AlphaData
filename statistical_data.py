@@ -65,8 +65,8 @@ class ContinuousStats:
     skewness: float
     kurtosis: float  # excess kurtosis (0 for a normal distribution)
     ks_statistic: float  # D
-    p_normal: float  # KS p-value
-    h0: float  # KS: 1 = normality rejected, 0 = not rejected, NaN = not run
+    ks_p: float  # K-S p-value (MATLAB variable p_normal)
+    ks_h0: float  # K-S: 1 = normality rejected, 0 = not rejected, NaN = not run (MATLAB h0)
     sw_statistic: float  # Shapiro-Wilk W
     sw_p: float  # Shapiro-Wilk p-value
     sw_h0: float  # SW: 1 = normality rejected, 0 = not rejected, NaN = not run
@@ -125,16 +125,16 @@ def statistical_data(x, parameter_name):
     else:
         skewness = kurtosis = np.nan
 
-    # MATLAB: [h0, p_normal] = kstest((x - WM)/APD);
+    # MATLAB: [h0, p_normal] = kstest((x - WM)/APD);   (here: ks_h0, ks_p)
     # kstest ignores NaN and tests against N(0,1); h0 = 1 means "reject".
     # Note: WM and APD come from the same data, so the p-value is optimistic
     # (Lilliefors effect) - see README, "Kolmogorov-Smirnov test".
     if scale_ok:
         ks = stats.kstest((valid - wm) / scale, "norm")
-        ks_statistic, p_normal = float(ks.statistic), float(ks.pvalue)
-        h0 = float(p_normal < KS_ALPHA)
+        ks_statistic, ks_p = float(ks.statistic), float(ks.pvalue)
+        ks_h0 = float(ks_p < KS_ALPHA)
     else:
-        ks_statistic = p_normal = h0 = np.nan  # no spread: test undefined
+        ks_statistic = ks_p = ks_h0 = np.nan  # no spread: test undefined
 
     # Shapiro-Wilk on the raw values. W is location- and scale-invariant, so no
     # centre or spread has to be estimated first (unlike the KS set-up above).
@@ -150,7 +150,7 @@ def statistical_data(x, parameter_name):
         average=average, median=median, wm=wm, sigma=sigma, apd=apd,
         scale=scale, scale_name=scale_name, band_low=band_low, band_high=band_high,
         outliers=outliers, skewness=skewness, kurtosis=kurtosis,
-        ks_statistic=ks_statistic, p_normal=p_normal, h0=h0,
+        ks_statistic=ks_statistic, ks_p=ks_p, ks_h0=ks_h0,
         sw_statistic=sw_statistic, sw_p=sw_p, sw_h0=sw_h0,
     )
 
