@@ -33,18 +33,18 @@ it reports is calculated, and why the analysis is built the way it is.
 - [3. Normality testing – mathematical foundations](#3-normality-testing--mathematical-foundations)
   - [3.1 Why normality matters for the thresholds](#31-why-normality-matters-for-the-thresholds)
   - [3.2 Kolmogorov-Smirnov test](#32-kolmogorov-smirnov-test)
-    - [1. The question it answers](#1-the-question-it-answers)
-    - [2. Why it compares cumulative distributions, not histograms](#2-why-it-compares-cumulative-distributions-not-histograms)
-    - [3. The test statistic D: the largest gap](#3-the-test-statistic-d-the-largest-gap)
-    - [4. Worked example: clock in reference_data.xlsx](#4-worked-example-clock-in-reference_dataxlsx)
-    - [5. Why one yardstick works for every distribution](#5-why-one-yardstick-works-for-every-distribution)
-    - [6. From D to a p-value](#6-from-d-to-a-p-value)
-    - [7. The decision: h0](#7-the-decision-h0)
-    - [8. What the KS test is sensitive to, and what it misses](#8-what-the-ks-test-is-sensitive-to-and-what-it-misses)
-    - [9. How this program's setup affects the test](#9-how-this-programs-setup-affects-the-test)
-    - [10. How reliable is it here? (simulation)](#10-how-reliable-is-it-here-simulation)
-    - [11. Reading the result together with the plots](#11-reading-the-result-together-with-the-plots)
-    - [12. Other assumptions to keep in mind](#12-other-assumptions-to-keep-in-mind)
+    - [3.2.1 The question it answers](#321-the-question-it-answers)
+    - [3.2.2 Why it compares cumulative distributions, not histograms](#322-why-it-compares-cumulative-distributions-not-histograms)
+    - [3.2.3 The test statistic D: the largest gap](#323-the-test-statistic-d-the-largest-gap)
+    - [3.2.4 Worked example: clock in reference_data.xlsx](#324-worked-example-clock-in-reference_dataxlsx)
+    - [3.2.5 Why one yardstick works for every distribution](#325-why-one-yardstick-works-for-every-distribution)
+    - [3.2.6 From D to a p-value](#326-from-d-to-a-p-value)
+    - [3.2.7 The decision: h0](#327-the-decision-h0)
+    - [3.2.8 What the KS test is sensitive to, and what it misses](#328-what-the-ks-test-is-sensitive-to-and-what-it-misses)
+    - [3.2.9 How this program's setup affects the test](#329-how-this-programs-setup-affects-the-test)
+    - [3.2.10 How reliable is it here? (simulation)](#3210-how-reliable-is-it-here-simulation)
+    - [3.2.11 Reading the result together with the plots](#3211-reading-the-result-together-with-the-plots)
+    - [3.2.12 Other assumptions to keep in mind](#3212-other-assumptions-to-keep-in-mind)
   - [3.3 Shapiro-Wilk test](#33-shapiro-wilk-test)
     - [3.3.1 The question it answers](#331-the-question-it-answers)
     - [3.3.2 The intuition: two ways to measure the spread](#332-the-intuition-two-ways-to-measure-the-spread)
@@ -668,9 +668,9 @@ its outputs (the statistic D, the p-value and `h0`), and where it can mislead yo
 `p_normal` (`[h0, p_normal] = kstest(...)`). This program calls it the
 **K-S p-value**, in line with the **S-W p-value** of Shapiro–Wilk: both are
 ordinary p-values. Despite the old name, it is **not** the probability that the
-data is normal; step 6 explains what it measures.
+data is normal; [3.2.6](#326-from-d-to-a-p-value) explains what it measures.
 
-#### 1. The question it answers
+#### 3.2.1 The question it answers
 
 *"If this metric really followed a normal distribution, would a sample like mine
 be unusual?"*
@@ -683,7 +683,7 @@ The test never proves that data is normal. It can only find evidence that it
 | H₀ (null) | The values come from a normal distribution with mean WM and standard deviation APD |
 | H₁ (alternative) | They come from some other distribution |
 
-#### 2. Why it compares cumulative distributions, not histograms
+#### 3.2.2 Why it compares cumulative distributions, not histograms
 
 A histogram depends on the choice of bins: the same data can look normal with one
 bin width and lumpy with another. The **cumulative distribution function (CDF)**
@@ -702,7 +702,7 @@ If the data is normal, the staircase hugs the S-curve and the gaps between them
 are small. You can see both curves in the *Empirical CDF vs. normal* plot on every
 continuous page.
 
-#### 3. The test statistic D: the largest gap
+#### 3.2.3 The test statistic D: the largest gap
 
 ```math
 D_n = \sup_{z} \left| F_n(z) - \Phi(z) \right|
@@ -728,7 +728,7 @@ D_n = \max\left(D^{+},\, D^{-}\right)
   staircase is **above** the curve).
 - **D⁻:** the data has fewer (the staircase is **below** the curve).
 
-#### 4. Worked example: `clock` in `reference_data.xlsx`
+#### 3.2.4 Worked example: `clock` in `reference_data.xlsx`
 
 The six `clock` values have WM = 14.476 and APD = 0.727. Each value is
 standardised, and the staircase is compared with Φ just before and just after its
@@ -747,10 +747,10 @@ D⁺ = 0.332 (at serial 144) and D⁻ = 0.125, so **D = 0.332**.
 
 In words: 2 of the 6 units (33%) have a clock of 12.30 or less, but the fitted
 normal model expects only 0.1% of units that low. The question is whether a
-33-point disagreement is surprising for a sample of only six. Section 6 answers
+33-point disagreement is surprising for a sample of only six. Section [3.2.6](#326-from-d-to-a-p-value) answers
 it.
 
-#### 5. Why one yardstick works for every distribution
+#### 3.2.5 Why one yardstick works for every distribution
 
 D would be useless if its typical size depended on the distribution being tested.
 It doesn't, thanks to the **probability integral transform**: if X really follows
@@ -762,7 +762,7 @@ So the behaviour of D when H₀ is true depends **only on n**. That is why one t
 of critical values (or one formula) serves every KS test. The test is
 **distribution-free**.
 
-#### 6. From D to a p-value
+#### 3.2.6 From D to a p-value
 
 **p-value.** The p-value answers: *if the data really were normal, how often would
 a sample of this size show a gap at least as large as the one observed?*
@@ -797,7 +797,7 @@ six would show a gap this large. So `h0 = 0`, normality is not rejected.
 Note how much room small samples get. With six values, the curves may disagree by
 up to 52 percentage points before the test objects.
 
-#### 7. The decision: `h0`
+#### 3.2.7 The decision: `h0`
 
 | `h0` | Condition | Meaning |
 |---|---|---|
@@ -810,12 +810,12 @@ accept, and two kinds of mistake are possible:
 | | Data really normal | Data really not normal |
 |---|---|---|
 | `h0 = 1` (reject) | **False alarm** (type I error). Happens at most α = 5% of the time | Correct detection |
-| `h0 = 0` (don't reject) | Correct | **Missed departure** (type II error). Common with small n, see section 10 |
+| `h0 = 0` (don't reject) | Correct | **Missed departure** (type II error). Common with small n, see [3.2.10](#3210-how-reliable-is-it-here-simulation) |
 
 The chance of correctly detecting a non-normal metric is called the test's
 **power**. It grows with sample size and with how far the data departs from normal.
 
-#### 8. What the KS test is sensitive to, and what it misses
+#### 3.2.8 What the KS test is sensitive to, and what it misses
 
 **It looks hardest at the middle of the distribution.** The random wobble of the
 staircase is largest at the median and small in the tails. Its standard deviation
@@ -835,7 +835,7 @@ worst**, and in quality assurance those are often what matters most.
 1/n (0.017 for n = 60). The KS test is therefore no outlier detector; that is the
 job of the WM ± 3·APD band.
 
-#### 9. How this program's setup affects the test
+#### 3.2.9 How this program's setup affects the test
 
 - **The reference normal is fitted to the same data.** WM and APD are estimated
   from the values being tested, so the model curve is already pulled toward the
@@ -853,7 +853,7 @@ job of the WM ± 3·APD band.
   few big jumps and the test would reject almost automatically. It is skipped
   for them.
 
-#### 10. How reliable is it here? (simulation)
+#### 3.2.10 How reliable is it here? (simulation)
 
 This question turned out to be decisive for the project. Measuring the test's
 real error rates on samples of known shape showed that, in this program's setup,
@@ -864,17 +864,17 @@ Shapiro–Wilk are in
 [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk). This finding
 is why the program now also runs the [Shapiro–Wilk test](#33-shapiro-wilk-test).
 
-#### 11. Reading the result together with the plots
+#### 3.2.11 Reading the result together with the plots
 
 | KS result | Q-Q plot / histogram | Conclusion |
 |---|---|---|
 | `h0 = 1` | Clear curve or skew | Not normal. Treat the 3·APD thresholds with care |
 | `h0 = 1` | Looks straight, large n | Possibly a small deviation that a large sample can detect; judge whether it matters in practice |
 | `h0 = 0` | Straight line, symmetric histogram, skewness and kurtosis near 0 | Consistent with normal |
-| `h0 = 0` | Curved ends, long tail, or skewness/kurtosis far from 0 | Probably **not** normal; the test lacked power (section 10). Check Shapiro–Wilk |
+| `h0 = 0` | Curved ends, long tail, or skewness/kurtosis far from 0 | Probably **not** normal; the test lacked power ([3.2.10](#3210-how-reliable-is-it-here-simulation)). Check Shapiro–Wilk |
 | `h0 = 0` | Few samples (under ~20) | Inconclusive; collect more data |
 
-#### 12. Other assumptions to keep in mind
+#### 3.2.12 Other assumptions to keep in mind
 
 - **Independent, identically distributed samples.** The test assumes every unit
   comes from the same, unchanging process. A drift over production order (visible
@@ -963,7 +963,7 @@ the tails, where QA limits live, and why a single extreme unit changes W a lot.
 
 W is unchanged if every value is shifted or multiplied by a constant. The test
 therefore needs no estimated centre or spread, and avoids the problem that makes
-the K-S setup conservative ([3.2, step 9](#9-how-this-programs-setup-affects-the-test)).
+the K-S setup conservative ([3.2.9](#329-how-this-programs-setup-affects-the-test)).
 
 #### 3.3.4 A geometric view: W measures how straight the Q-Q plot is
 
@@ -999,7 +999,7 @@ The two low values (11.80 and 12.30) sit far from the four between 14.4 and 15.0
 The order-based estimate of the spread is then much smaller than the ordinary
 one, so W is well below 1. With p = 0.055 the test only just fails to reject
 normality, while the K-S test on the same six values gives p = 0.428
-([3.2, step 6](#6-from-d-to-a-p-value)).
+([3.2.6](#326-from-d-to-a-p-value)).
 
 **One extreme unit.** In `sample_measurements.xlsx` (59 valid `clock` values) the
 planted value 20.00 (serial 361) gives W = 0.664 and p ≈ 2·10⁻¹⁰: normality
@@ -1198,12 +1198,12 @@ What the experiment showed:
 1. **Parameters estimated from the same sample.** The reference curve N(WM, APD)
    is fitted to the data before being compared with it, so the gap D comes out
    small and the p-value too large (the Lilliefors effect,
-   [3.2, step 9](#9-how-this-programs-setup-affects-the-test)). The test becomes
+   [3.2.9](#329-how-this-programs-setup-affects-the-test)). The test becomes
    conservative: few false alarms, but also few detections.
 2. **One number from the middle.** D is the single largest gap, which usually
    occurs near the centre of the distribution, where the staircase wobbles most.
    Tail differences, exactly what skew and heavy tails produce, rarely determine D
-   ([3.2, step 8](#8-what-the-ks-test-is-sensitive-to-and-what-it-misses)).
+   ([3.2.8](#328-what-the-ks-test-is-sensitive-to-and-what-it-misses)).
 3. **Robust standardisation.** WM and APD ignore the tails by design. That is
    ideal for outlier limits, but it makes the fitted curve follow the bulk of the
    data, so tail problems show up less in D.
