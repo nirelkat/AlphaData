@@ -169,14 +169,6 @@ If the data is not on the first worksheet, add `--sheet "Sheet name"`.
   and the Note column warns about small samples and other issues
   ([4.9](#49-the-decision-k-s--shapiro-wilk-on-the-healthy-units)).
 
-**Which data is analysed:** always the file in the command.
-
-| Command | Analyses | Writes |
-|---|---|---|
-| `python main.py sample_measurements.xlsx` | The generated test file | `sample_measurements_thresholds.xlsx` |
-| `python main.py batch_A.xlsx` | Another generated file ([1.12](#112-sample-data-generator)) | `batch_A_thresholds.xlsx` |
-| `python main.py lot_2027_01.xlsx` | Your real measurements | `lot_2027_01_thresholds.xlsx` |
-
 The test-data generator is not involved when you analyse real data.
 
 ### 1.5 Command-line usage
