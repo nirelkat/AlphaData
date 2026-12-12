@@ -156,8 +156,8 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
         ax_qq.plot(z, st.wm + st.scale * z, color=WM_COLOR, lw=1.6, ls="--",
                    label=f"normal reference: WM + {st.scale_name}·z")
     if np.isfinite(st.sw_statistic):
-        ax_qq.set_title(f"Normal Q-Q plot  (Shapiro–Wilk: W = {st.sw_statistic:.3f}, "
-                        f"p-value = {st.sw_p:.3g})")
+        ax_qq.set_title(f"Normal Q-Q plot  (S-W on {st.sw_n} healthy units: "
+                        f"W = {st.sw_statistic:.3f}, p-value = {st.sw_p:.3g})")
     else:
         ax_qq.set_title("Normal Q-Q plot")
     ax_qq.set_xlabel("Theoretical normal quantile (z)")
@@ -185,11 +185,14 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
         ("Band", f"{_f(st.band_low)} … {_f(st.band_high)}"),
         ("Count", f"{len(out_serials)}"),
         ("Serials", _serial_list(out_serials)),
+        ("Expected if normal", f"{st.expected_outliers:.2f}"),
+        ("More than expected?", _excess_text(st)),
         ("Normality: Kolmogorov–Smirnov (α = 0.05)", None),
         ("D statistic", _f(st.ks_statistic)),
         ("p-value", _f(st.ks_p, 3, g=True)),
         ("h0", _h0_text(st.ks_h0)),
-        ("Normality: Shapiro–Wilk (α = 0.05)", None),
+        ("Normality: Shapiro–Wilk, healthy units", None),
+        ("Units tested", f"{st.sw_n} of {st.n}"),
         ("W statistic", _f(st.sw_statistic)),
         ("p-value", _f(st.sw_p, 3, g=True)),
         ("h0", _h0_text(st.sw_h0)),
@@ -355,7 +358,8 @@ def summary_dashboard(fig, test, results, parameter_order, page_label, source):
     # ---- Continuous summary table -------------------------------------------
     ax_cont.axis("off")
     ax_cont.set_title("Continuous parameters", loc="left")
-    ax_cont.text(1, 1.02, "orange = normality rejected   ·   red = outliers found",
+    ax_cont.text(1, 1.02, "orange = normality rejected   ·   red = outliers found   ·   "
+                 "(high) = more outliers than a normal process explains",
                  transform=ax_cont.transAxes, ha="right", va="bottom", fontsize=8,
                  color=INK_SECONDARY)
     rows = []
@@ -365,10 +369,10 @@ def summary_dashboard(fig, test, results, parameter_order, page_label, source):
                      _f(s.apd), _f(s.skewness, 2),
                      _f(s.ks_p, 3, g=True), _normal_verdict(s.ks_h0),
                      _f(s.sw_p, 3, g=True), _normal_verdict(s.sw_h0),
-                     int(s.outliers.sum())])
+                     f"{int(s.outliers.sum())}" + (" (high)" if s.flag_excess else "")])
     if rows:
         labels = ["Parameter", "n", "Mean", "Median", "WM", "σ", "APD", "Skew",
-                  "K-S p", "K-S\nnormal?", "S-W p", "S-W\nnormal?", "Outliers"]
+                  "K-S p", "K-S\nnormal?", "S-W p\n(healthy)", "S-W\nnormal?", "Outliers"]
         table = ax_cont.table(cellText=rows, colLabels=labels, loc="upper center",
                               cellLoc="center", bbox=[0, 0.05, 1, 0.9])
         _style_table(table)
@@ -377,7 +381,7 @@ def summary_dashboard(fig, test, results, parameter_order, page_label, source):
             for c in (9, 11):  # normality rejected
                 if row[c] == "no":
                     table[r, c].set_facecolor(MODE_FILL)
-            if row[-1]:
+            if row[-1] != "0":
                 table[r, len(labels) - 1].set_facecolor(OUTLIER_FILL)
     else:
         ax_cont.text(0.5, 0.5, "No continuous parameters", ha="center", va="center")
@@ -709,6 +713,12 @@ def _h0_text(h0):
     if np.isnan(h0):
         return "– (not run)"
     return "1 (rejected)" if h0 else "0 (not rejected)"
+
+
+def _excess_text(st):
+    if not st.outliers.any():
+        return "no"
+    return f"yes (p = {st.flag_p:.2g})" if st.flag_excess else f"no (p = {st.flag_p:.2g})"
 
 
 def _normal_verdict(h0):

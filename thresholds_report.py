@@ -75,10 +75,13 @@ def thresholds_table(results, order, skipped=()):
         row.update({
             "Outliers": count,
             "Outlier %": count / st.n if st.n else np.nan,
+            "Expected outliers (normal)": st.expected_outliers if st.kind == "continuous" else np.nan,
+            "More outliers than expected?": _excess_text(st),
             "Mode share": st.mode_share if st.kind == "discrete" else np.nan,
             "K-S D": st.ks_statistic if st.kind == "continuous" else np.nan,
             "K-S p-value": st.ks_p if st.kind == "continuous" else np.nan,
             "Normal? (K-S)": _normal_text(st, "ks_h0"),
+            "S-W units tested": st.sw_n if st.kind == "continuous" else np.nan,
             "S-W W": st.sw_statistic if st.kind == "continuous" else np.nan,
             "S-W p-value": st.sw_p if st.kind == "continuous" else np.nan,
             "Normal? (S-W)": _normal_text(st, "sw_h0"),
@@ -149,7 +152,7 @@ def write_report(path, test, results, order, source, skipped=(), serial_column="
 
         _format_sheet(writer.sheets["Thresholds"], thresholds,
                       percent=("Outlier %", "Mode share"),
-                      integer=("Valid samples", "Missing / text", "Outliers"),
+                      integer=("Valid samples", "Missing / text", "Outliers", "S-W units tested"),
                       pvalue=("K-S p-value", "S-W p-value"),
                       highlight="Outliers")
         if not outliers.empty:
@@ -186,17 +189,24 @@ def _info_frame(source, rows, thresholds, outliers):
          f"Two tests per continuous parameter. Kolmogorov-Smirnov (alpha = {KS_ALPHA}): "
          "the original MATLAB baseline, values standardised with WM and APD; it rarely "
          "raises false alarms but misses most real departures from normality. "
-         f"Shapiro-Wilk (alpha = {SW_ALPHA}): the primary normality check, far more "
-         "sensitive to skew and heavy tails at these sample sizes; also reacts strongly "
-         "to even a single extreme unit. Both report a p-value: how often a truly normal "
+         f"Shapiro-Wilk (alpha = {SW_ALPHA}): the primary normality check, run on the "
+         "healthy units only (those inside the limits; 'S-W units tested'), so defective "
+         "units can't make it reject. It detects skewed or flat healthy populations far "
+         "better than K-S. Both report a p-value: how often a truly normal "
          "sample would deviate at least this much (not the probability that the data is "
          "normal). Normality is rejected when the p-value is below 0.05. "
          "'yes' = normality not rejected, 'no' = rejected. "
          "Discrete parameters are not tested."),
         ("When the tests disagree",
-         "S-W 'no' with K-S 'yes' is the common case: trust S-W, then look at the Q-Q plot "
-         "and the Outliers sheet - one extreme unit can be the whole reason. "
-         "See the README chapter 'Methodological evolution'."),
+         "S-W 'no' with K-S 'yes' is the common case: the healthy units are not normal "
+         "(skewed or flat) and K-S lacks the power to see it. Trust S-W and check the Q-Q "
+         "plot. See the README chapter 'Methodological evolution'."),
+        ("More outliers than expected?",
+         "A normal process puts 0.27% of units outside the limits ('Expected outliers'). "
+         "'yes' means more units were flagged than a normal process explains (binomial "
+         "p < 0.05): either many units are defective, or the healthy units have heavy "
+         "tails. One batch can't tell these apart - verify the flagged units (retest or "
+         "failure analysis) before relying on the limits."),
         ("How to read the limits",
          "These are statistical acceptance thresholds: what is normal for the measured "
          "population, not product specification limits. For normal data the continuous "
@@ -242,6 +252,14 @@ def _display(value):
     return str(value)
 
 
+def _excess_text(st):
+    if st.kind == "discrete":
+        return "n/a (discrete)"
+    if not st.outliers.any():
+        return "no"
+    return f"{'yes' if st.flag_excess else 'no'} (p = {st.flag_p:.2g})"
+
+
 def _normal_text(st, field):
     if st.kind == "discrete":
         return "n/a (discrete)"
@@ -256,8 +274,11 @@ def _note(st):
     if st.kind == "continuous" and st.scale_name != "APD":
         notes.append("APD = 0, limits use sigma")
     if st.kind == "continuous" and st.sw_h0 == 1:
-        notes.append("not normal by Shapiro-Wilk - check the Q-Q plot before relying on "
-                     "the limits")
+        notes.append("healthy units not normal by Shapiro-Wilk - check the Q-Q plot "
+                     "before relying on the limits")
+    if st.kind == "continuous" and st.flag_excess:
+        notes.append(f"more outliers than expected ({int(st.outliers.sum())} vs "
+                     f"{st.expected_outliers:.2f}) - verify the flagged units")
     if st.n < 30:
         notes.append(f"only {st.n} samples - limits unreliable")
     return "; ".join(notes)

@@ -3,8 +3,10 @@
 Two kinds of parameters are handled:
 
 * continuous (clock, p70, p140, sfdr): mean, median, WM, sigma, APD, outliers
-  (WM +/- 3*APD), shape (skewness, kurtosis) and two normality tests:
-  Kolmogorov-Smirnov (the original MATLAB baseline) and Shapiro-Wilk.
+  (WM +/- 3*APD), a check whether more units are flagged than a normal process
+  explains, shape (skewness, kurtosis) and two normality tests:
+  Kolmogorov-Smirnov (the original MATLAB baseline, on all units, standardised
+  with WM and APD) and Shapiro-Wilk on the healthy units (inside the band).
 * discrete (noise): integer-valued data with few distinct values. Mean, WM,
   APD and the KS test are not meaningful there, so the result holds the mode,
   its share, the frequency table and the off-mode share instead.
@@ -25,6 +27,10 @@ OUTLIER_FACTOR = 3  # MATLAB: x > WM+3*APD | x < WM-3*APD
 KS_ALPHA = 0.05  # MATLAB kstest default significance level
 SW_ALPHA = 0.05  # Shapiro-Wilk significance level
 SW_MIN_N = 3  # Shapiro-Wilk needs at least 3 values
+
+# Share of units a normal process puts outside WM +/- 3*spread (0.27%).
+EXPECTED_OUTLIER_RATE = float(2 * stats.norm.sf(OUTLIER_FACTOR))
+FLAG_ALPHA = 0.05  # "more flagged units than a normal process explains" below this p
 
 # A parameter is treated as discrete when every value is a whole number and it
 # has at most this many distinct values (integer data with a wide spread is
@@ -67,9 +73,13 @@ class ContinuousStats:
     ks_statistic: float  # D
     ks_p: float  # K-S p-value (MATLAB variable p_normal)
     ks_h0: float  # K-S: 1 = normality rejected, 0 = not rejected, NaN = not run (MATLAB h0)
-    sw_statistic: float  # Shapiro-Wilk W
+    sw_statistic: float  # Shapiro-Wilk W, on the healthy units (inside the band)
     sw_p: float  # Shapiro-Wilk p-value
     sw_h0: float  # SW: 1 = normality rejected, 0 = not rejected, NaN = not run
+    sw_n: int  # healthy units tested by Shapiro-Wilk
+    expected_outliers: float  # flagged units a normal process would give (n * 0.27%)
+    flag_p: float  # chance of this many flagged units or more from a normal process
+    flag_excess: bool  # True when flag_p < FLAG_ALPHA
     kind: str = field(default="continuous", init=False)
 
 
@@ -136,14 +146,28 @@ def statistical_data(x, parameter_name):
     else:
         ks_statistic = ks_p = ks_h0 = np.nan  # no spread: test undefined
 
-    # Shapiro-Wilk on the raw values. W is location- and scale-invariant, so no
-    # centre or spread has to be estimated first (unlike the KS set-up above).
-    if valid.size >= SW_MIN_N and np.ptp(valid) > 0:
-        sw = stats.shapiro(valid)
+    # Shapiro-Wilk on the HEALTHY units only: screen first (WM +/- 3*APD), then
+    # test. On all units a single defective unit makes S-W reject normality;
+    # the question here is whether the healthy population is normal, which is
+    # what the +/- 3*APD limits rely on. W is location- and scale-invariant, so
+    # no centre or spread is needed. See README chapter 4.
+    healthy = x[~np.isnan(x) & ~outliers]
+    sw_n = int(healthy.size)
+    if sw_n >= SW_MIN_N and np.ptp(healthy) > 0:
+        sw = stats.shapiro(healthy)
         sw_statistic, sw_p = float(sw.statistic), float(sw.pvalue)
         sw_h0 = float(sw_p < SW_ALPHA)
     else:
         sw_statistic = sw_p = sw_h0 = np.nan
+
+    # Flagged-rate check: is the number of flagged units more than a normal
+    # process would produce (0.27% outside the band)? Too many flags mean either
+    # many defective units or heavy-tailed healthy units - worth verifying
+    # before trusting the limits.
+    flagged = int(outliers.sum())
+    expected_outliers = valid.size * EXPECTED_OUTLIER_RATE
+    flag_p = float(stats.binom.sf(flagged - 1, valid.size, EXPECTED_OUTLIER_RATE)) if flagged else 1.0
+    flag_excess = bool(flag_p < FLAG_ALPHA)
 
     return ContinuousStats(
         name=parameter_name, n=int(valid.size), missing=int(x.size - valid.size),
@@ -151,7 +175,8 @@ def statistical_data(x, parameter_name):
         scale=scale, scale_name=scale_name, band_low=band_low, band_high=band_high,
         outliers=outliers, skewness=skewness, kurtosis=kurtosis,
         ks_statistic=ks_statistic, ks_p=ks_p, ks_h0=ks_h0,
-        sw_statistic=sw_statistic, sw_p=sw_p, sw_h0=sw_h0,
+        sw_statistic=sw_statistic, sw_p=sw_p, sw_h0=sw_h0, sw_n=sw_n,
+        expected_outliers=expected_outliers, flag_p=flag_p, flag_excess=flag_excess,
     )
 
 

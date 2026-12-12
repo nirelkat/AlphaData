@@ -62,8 +62,11 @@ it reports is calculated, and why the analysis is built the way it is.
   - [4.4 Results](#44-results)
   - [4.5 Why K-S misses so much here](#45-why-k-s-misses-so-much-here)
   - [4.6 Why Shapiro–Wilk closes the gap](#46-why-shapirowilk-closes-the-gap)
-  - [4.7 The decision: K-S + Shapiro-Wilk](#47-the-decision-k-s--shapiro-wilk)
-  - [4.8 Remaining limitations](#48-remaining-limitations)
+  - [4.7 The second finding: defective units fool Shapiro-Wilk on all units](#47-the-second-finding-defective-units-fool-shapiro-wilk-on-all-units)
+  - [4.8 Refinement: screen first, then test](#48-refinement-screen-first-then-test)
+  - [4.9 The flagged-rate check](#49-the-flagged-rate-check)
+  - [4.10 The decision: K-S + Shapiro-Wilk on the healthy units](#410-the-decision-k-s--shapiro-wilk-on-the-healthy-units)
+  - [4.11 Remaining limitations](#411-remaining-limitations)
 
 ---
 
@@ -81,7 +84,7 @@ How the tool serves each of these three goals:
 | Goal | How it is addressed |
 |---|---|
 | **Understand each metric's distribution** | One dashboard page per metric: data in production order, histogram with a smoothed density curve, cumulative distribution and summary statistics. Robust statistics (WM, APD) describe the bulk of the data without being pulled by a few bad units |
-| **Evaluate normality** | Two tests per continuous metric, **Shapiro–Wilk** (primary) and **Kolmogorov–Smirnov** (baseline from the original MATLAB code), read together with the Q-Q plot, skewness and kurtosis. See [Chapter 3](#3-normality-testing--mathematical-foundations) |
+| **Evaluate normality** | Two tests per continuous metric: **Shapiro–Wilk on the healthy units** (primary; the units outside the limits are screened out first, so defective units can't distort it) and **Kolmogorov–Smirnov** (baseline from the original MATLAB code), plus a check whether more units are flagged than a normal process explains. Read together with the Q-Q plot, skewness and kurtosis. See [Chapter 3](#3-normality-testing--mathematical-foundations) and [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |
 | **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. The limits and every unit outside them (by serial number) are saved to an Excel [thresholds & outliers report](#19-thresholds--outliers-report) |
 
 The acceptance thresholds here are **statistical**. They describe what is normal
@@ -96,8 +99,9 @@ for every parameter:
 
 1. detects whether it is **continuous** or **discrete** (integer-valued);
 2. computes classic and robust statistics, acceptance limits and outliers;
-3. for continuous parameters, runs the **Kolmogorov–Smirnov** and
-   **Shapiro–Wilk** normality tests.
+3. for continuous parameters, checks whether more units are flagged than a normal
+   process explains, and runs two normality tests: **Kolmogorov–Smirnov** on all
+   units and **Shapiro–Wilk** on the healthy units (inside the limits).
 
 The results are shown in one dashboard window (a page per parameter plus an
 executive summary), printed to the console, and saved to an Excel thresholds &
@@ -187,8 +191,9 @@ The type is **detected automatically**, not hard-coded (see
  table: serial + clock, p70, p140, noise, sfdr
       │   statistical_data.py ..... analyse(): detect the type of each column
       ├── continuous ── WM (weighted_mean.py), APD (absolute_pairwise_difference.py),
-      │                 limits WM ± 3·APD, skewness, kurtosis,
-      │                 Kolmogorov–Smirnov test, Shapiro–Wilk test
+      │                 limits WM ± 3·APD, flagged-rate check, skewness, kurtosis,
+      │                 Kolmogorov–Smirnov test (all units),
+      │                 Shapiro–Wilk test (healthy units inside the limits)
       └── discrete ──── mode, shares, frequency table, limits mode ± max(3σ, 1)
       ▼
  results ──► main.py ............... console summary
@@ -246,16 +251,18 @@ A 2 × 2 grid of plots with a statistics panel on the right:
 | **Data vs. sample** | Every measurement in row order. Shows the mean and WM lines, the shaded outlier band WM ± 3·APD, and outliers in red labelled with their serial number |
 | **Histogram** | Automatic bin width (see [2.8](#28-histogram-bins-and-density-curves)), a smoothed density curve (KDE) and the normal curve N(WM, APD) |
 | **Empirical CDF vs. normal** | The data's cumulative distribution against the normal CDF used in the K-S test. The title shows the K-S statistic D and p-value |
-| **Normal Q-Q plot** | Ordered data against normal quantiles, with a reference line WM + APD·z. The title shows the Shapiro–Wilk W and p-value |
+| **Normal Q-Q plot** | Ordered data against normal quantiles, with a reference line WM + APD·z. The title shows the Shapiro–Wilk result for the healthy units (red outliers are excluded from it) |
 
 The **statistics panel** lists:
 - **sample:** valid and missing counts;
 - **location:** mean, median, WM;
 - **spread:** σ, APD, min/max;
 - **shape:** skewness, excess kurtosis;
-- **outliers:** the band, count and serials;
-- **normality, Kolmogorov–Smirnov:** D, p-value and `h0`;
-- **normality, Shapiro–Wilk:** W, p-value and `h0`.
+- **outliers:** the band, count and serials, the count a normal process would
+  give ("Expected if normal") and whether more were flagged
+  ([2.5.1](#251-flagged-rate-check-more-outliers-than-expected));
+- **normality, Kolmogorov–Smirnov:** D, p-value and `h0` (all units);
+- **normality, Shapiro–Wilk, healthy units:** units tested, W, p-value and `h0`.
 
 #### Discrete parameter page
 
@@ -282,7 +289,7 @@ Mean, WM and APD aren't shown, and no normality test is run (see
 
 | Element | What it shows |
 |---|---|
-| **Continuous parameters table** | n, mean, median, WM, σ, APD, skewness, **K-S p and verdict, S-W p and verdict**, outlier count. A rejected normality test is shaded orange; parameters with outliers are shaded red |
+| **Continuous parameters table** | n, mean, median, WM, σ, APD, skewness, **K-S p and verdict, S-W p (healthy units) and verdict**, outlier count. A rejected normality test is shaded orange; parameters with outliers are shaded red; `(high)` after the count means more outliers than a normal process explains |
 | **Discrete parameters table** | n, mode, mode share, off-mode share, distinct values, outlier count |
 | **Correlation heatmap** | Spearman rank correlation between all 5 parameters (blue = negative, red = positive) |
 | **Overview box plot** | All parameters on one scale as robust z-scores, so their spreads and outliers can be compared. Dotted lines at ±3 mark the outlier threshold of the continuous parameters |
@@ -326,9 +333,10 @@ data appears as `skipped`, with the reason in the Note column.
 | Rule | `WM ± 3·APD` (or `WM ± 3·sigma`) | `mode ± max(3·sigma, 1)` |
 | Outliers, Outlier % | Units outside the limits (highlighted when above 0) | Same |
 | Mode share | – | Fraction of units at the mode |
-| K-S D, K-S p-value, Normal? (K-S) | Kolmogorov–Smirnov result | `n/a (discrete)` |
-| S-W W, S-W p-value, Normal? (S-W) | Shapiro–Wilk result | `n/a (discrete)` |
-| Note | E.g. `APD = 0, limits use sigma`, `not normal by Shapiro-Wilk - check the Q-Q plot before relying on the limits`, `only 6 samples - limits unreliable` (under 30 samples) | Same |
+| Expected outliers (normal), More outliers than expected? | [Flagged-rate check](#251-flagged-rate-check-more-outliers-than-expected): the count a normal process would give, and `yes`/`no` with its p-value | `n/a (discrete)` |
+| K-S D, K-S p-value, Normal? (K-S) | Kolmogorov–Smirnov result (all units) | `n/a (discrete)` |
+| S-W units tested, S-W W, S-W p-value, Normal? (S-W) | Shapiro–Wilk result on the healthy units (inside the limits) | `n/a (discrete)` |
+| Note | E.g. `APD = 0, limits use sigma`, `healthy units not normal by Shapiro-Wilk - check the Q-Q plot before relying on the limits`, `more outliers than expected (2 vs 0.16) - verify the flagged units`, `only 6 samples - limits unreliable` (under 30 samples) | Same |
 
 #### Sheet `Outliers`: one row per flagged value
 
@@ -360,10 +368,16 @@ two normality tests and what to do when they disagree.
   usual for the units measured: a unit outside them is unusual compared with
   its peers. Whether it is *defective* is a separate engineering decision.
 - **Check normality first.** For normal data the continuous band holds about
-  99.7% of units. If `Normal? (S-W)` is `no`, or the Q-Q plot bends, the band's
-  coverage is different. See
+  99.7% of units. If `Normal? (S-W)` is `no` (the healthy units aren't normal),
+  or the Q-Q plot bends, the band's coverage is different. See
   [3.1 Why normality matters for the thresholds](#31-why-normality-matters-for-the-thresholds)
-  and the decision table in [4.7](#47-the-decision-k-s--shapiro-wilk).
+  and the decision table in
+  [4.10](#410-the-decision-k-s--shapiro-wilk-on-the-healthy-units).
+- **Check the flagged count.** If `More outliers than expected?` is `yes`, more
+  units fall outside the limits than a normal process explains. Either several
+  units really are defective, or the healthy units have heavy tails. One batch
+  can't tell these apart: verify the flagged units (retest, failure analysis)
+  before relying on the limits.
 - **Use enough units.** Limits from fewer than ~30 units are flagged as
   unreliable in the Note column. The 6-unit `reference_data.xlsx` gets this note
   on every parameter.
@@ -530,6 +544,37 @@ detected as discrete and never uses APD, so it doesn't produce this warning.
 
 Outliers are listed by serial number on each page and in the console.
 
+#### 2.5.1 Flagged-rate check: more outliers than expected?
+
+For normal data, the share of units outside WM ± 3·spread is fixed:
+
+```math
+r_0 = 2 \left( 1 - \Phi(3) \right) \approx 0.27\%
+```
+
+So a lot of n units should contain about n·r₀ flagged units (0.16 for n = 60).
+The program asks how likely it is that a normal process flags **k or more**
+units, using the binomial distribution:
+
+```math
+p_{\text{flag}} = P\left(K \ge k\right), \qquad K \sim \operatorname{Binomial}\left(n,\, r_0\right)
+```
+
+If p_flag < 0.05, the report and the page say **"more outliers than expected"**.
+
+| Lot size n | Flagged units that trigger the check |
+|---|---|
+| 6 | 1 or more (even one is unusual for so few units) |
+| 20 | 2 or more (1 flagged unit: p = 0.053) |
+| 60 | 2 or more (1 flagged unit: p = 0.15; 2: p = 0.011) |
+
+What it means: either **several units are defective**, or the **healthy units
+have heavy tails** and the band flags good units. The statistics of one batch
+can't separate the two, so the check is a prompt to verify the flagged units, for
+example by retesting them. It is also the only signal for heavy-tailed healthy
+units, which the Shapiro–Wilk test on the healthy units can hardly see
+([4.9](#49-the-flagged-rate-check)). Discrete parameters don't get this check.
+
 ### 2.6 Skewness and excess kurtosis
 
 Both use the bias-corrected sample formulas (SciPy `skew` / `kurtosis` with
@@ -634,9 +679,10 @@ If a metric is not normal, that promise breaks:
 
 This is why the normality assessment comes before trusting the thresholds. The
 program runs two normality tests on every continuous parameter: the
-[Kolmogorov–Smirnov test](#32-kolmogorov-smirnov-test), kept as the baseline from
-the original MATLAB code, and the [Shapiro–Wilk test](#33-shapiro-wilk-test), the
-primary check. [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk)
+[Kolmogorov–Smirnov test](#32-kolmogorov-smirnov-test) on all units, kept as the
+baseline from the original MATLAB code, and the
+[Shapiro–Wilk test](#33-shapiro-wilk-test) on the healthy units, the primary
+check. [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk)
 explains why both are there. Read either result together with the Q-Q plot,
 skewness and kurtosis.
 
@@ -646,11 +692,12 @@ How the two tests relate:
 | | Kolmogorov–Smirnov (K-S) | Shapiro–Wilk (S-W) |
 |---|---|---|
 | Role | Baseline, kept from the original MATLAB code | Primary normality check |
-| What it compares | The data's cumulative curve with N(WM, APD) | The sorted data with the values a normal sample should have |
+| Units tested | All units | The **healthy** units, inside WM ± 3·APD |
+| What it compares | The data's cumulative curve with N(WM, APD) | The sorted values with the values a normal sample should have |
 | Statistic | D: the largest vertical gap (0 = perfect) | W: a squared-correlation-like number (1 = perfect) |
-| Needs a centre and spread first? | Yes, WM and APD from the same data | No: W doesn't depend on location or scale |
-| Strength at our sample sizes | Very few false alarms | Detects skew, heavy tails and flat shapes |
-| Weakness | Misses most real departures | Reacts strongly to even one extreme unit |
+| Needs a centre and spread first? | Yes, WM and APD from the same data | Not for W itself (it doesn't depend on location or scale); WM and APD only decide which units count as healthy |
+| Strength at our sample sizes | Very few false alarms | Detects skewed or flat healthy populations; defective units don't affect it |
+| Weakness | Misses most real departures | Hardly sees heavy tails of the healthy units (their far values are screened out); the [flagged-rate check](#251-flagged-rate-check-more-outliers-than-expected) covers that |
 | Outputs | D, p-value, `h0` | W, p-value, `h0` |
 
 ### 3.2 Kolmogorov-Smirnov test
@@ -888,6 +935,14 @@ check. Its outputs are the statistic **W**, the **p-value**, and the decision
 **h0** at α = 0.05, shown on each continuous page, on the summary page and in the
 report.
 
+**Which units it tests.** In this program Shapiro–Wilk runs on the **healthy
+units only**: the units inside WM ± 3·APD. The flagged units are screened out
+first. On all units, a single defective unit is enough for Shapiro–Wilk to reject
+normality, but the question that matters for the limits is whether the *healthy*
+population is normal. Sections 3.3.1–3.3.7 describe the test itself, whichever
+values it is given; [4.7–4.8](#47-the-second-finding-defective-units-fool-shapiro-wilk-on-all-units)
+explain why it is applied to the healthy units.
+
 #### 3.3.1 The question it answers
 
 *"Could these values come from **some** normal distribution, whatever its mean
@@ -990,7 +1045,10 @@ normality, while the K-S test on the same six values gives p = 0.428
 **One extreme unit.** In `sample_measurements.xlsx` (59 valid `clock` values) the
 planted value 20.00 (serial 361) gives W = 0.664 and p ≈ 2·10⁻¹⁰: normality
 rejected. Without that one unit, W = 0.972 and p = 0.20: not rejected. K-S passes
-the version with the unit (p = 0.50).
+the version with the unit (p = 0.50). This is exactly why the program runs
+Shapiro–Wilk on the healthy units: for this file it reports W = 0.972, p = 0.20
+on 58 of the 59 units, with unit 361 listed as an outlier
+([4.8](#48-refinement-screen-first-then-test)).
 
 #### 3.3.6 From W to a p-value
 
@@ -1036,7 +1094,7 @@ data. Judge the result by p, not by W alone.
 |---|---|---|
 | `h0 = 0` | Straight line | Consistent with normal; the ±3·APD limits can be used as intended |
 | `h0 = 1` | Smooth curve or S-shape | Genuinely not normal (skew or tails). Treat the limits with care |
-| `h0 = 1` | Straight line except one or two far points | The bulk is normal; a few extreme units cause the rejection. Look them up in the Outliers sheet: if they are faulty units, the limits for the rest are fine |
+| `h0 = 0` | Straight line, plus a few red points far off it | The healthy units are normal; the far units are flagged as outliers and are not part of the test. Look them up in the Outliers sheet |
 | `h0 = 1` | Looks straight, very large n | A deviation too small to see; judge whether it matters in practice |
 | `h0 = 0` | Few samples (under ~20) | Weak evidence either way; collect more data |
 
@@ -1047,9 +1105,12 @@ data. Judge the result by p, not by W alone.
 - **No fitted parameters.** Location and scale invariance means the p-value keeps
   its intended false-alarm rate (about 5%, see
   [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk)).
-- **Sensitive to extreme units.** One outlier can be enough to reject normality.
-  That is information, not an error, but check the Outliers sheet before
-  concluding that the whole process is non-normal.
+- **Sensitive to extreme units.** On all units, one outlier can be enough to
+  reject normality. That is why the program applies it only to the healthy units
+  (inside WM ± 3·APD). The price: the far values of a heavy-tailed healthy
+  population are screened out too, so the test hardly sees heavy tails; the
+  [flagged-rate check](#251-flagged-rate-check-more-outliers-than-expected)
+  covers that case.
 - **Very large samples** detect deviations too small to matter.
 - **Resolution.** Values rounded to 0.01 create ties. This is harmless while the
   spread is much larger than the rounding step, which is true for all continuous
@@ -1098,14 +1159,19 @@ A useful test keeps Type I near α **and** keeps Type II low.
 Error rates can't be read off one dataset, because the true shape of real data is
 unknown. They are measured by simulation:
 
-1. Draw random samples whose true shape is known, on the `clock` scale (around
+1. Draw random lots whose true shape is known, on the `clock` scale (around
    13, spread about 0.9):
-   - **normal**, to measure the Type I error;
+   - **normal** healthy units, to measure the Type I error;
    - **skewed** (log-normal), **heavy-tailed** (Student t, 3 degrees of freedom)
-     and **flat** (uniform), to measure the Type II error.
+     and **flat** (uniform) healthy units, to measure the Type II error;
+   - **normal healthy units plus 1 or 3 defective units** (6 to 9 spreads from
+     the centre), to measure false alarms caused by defects
+     ([4.7](#47-the-second-finding-defective-units-fool-shapiro-wilk-on-all-units)).
 2. Round every value to 2 decimal places, like the real measurements.
-3. Run each sample through `statistical_data()`, the same code the analysis uses,
-   and record whether each test rejects normality at α = 0.05.
+3. Run each lot through `statistical_data()`, the same code the analysis uses,
+   and record whether each test rejects normality at α = 0.05: K-S, Shapiro–Wilk
+   on all units (the first set-up) and Shapiro–Wilk on the healthy units (the
+   program's test today).
 4. Repeat 2000 times per shape and sample size: n = 6 (like
    `reference_data.xlsx`), 20, and 60 (a typical lot).
 
@@ -1115,28 +1181,41 @@ python simulate_normality_tests.py --reps 2000 --seed 2026
 
 ### 4.4 Results
 
-"Rejects" is how often the test said "not normal". For the normal shape that is
-the Type I error; for the other shapes it is the power, and the Type II error is
-100% minus it.
+"Rejects" is how often the test said "not normal". The question each test should
+answer is whether the **healthy** units are normal. So when the healthy units are
+normal (with or without defective units), a rejection is a Type I error; when
+they are not normal, the rejection rate is the power, and the Type II error is
+100% minus it. The two "defective unit" scenarios are discussed in
+[4.7](#47-the-second-finding-defective-units-fool-shapiro-wilk-on-all-units).
 
-| True shape | n | K-S rejects | S-W rejects | Error measured | K-S | S-W |
-|---|---|---|---|---|---|---|
-| Normal | 6 | 0.1% | 4.2% | Type I (false alarm) | 0.1% | 4.2% |
-| Normal | 20 | 2.8% | 5.1% | Type I (false alarm) | 2.8% | 5.1% |
-| Normal | 60 | 0.3% | 4.5% | Type I (false alarm) | 0.3% | 4.5% |
-| Skewed (log-normal) | 6 | 0.4% | 15.5% | Type II (missed) | 99.6% | 84.5% |
-| Skewed (log-normal) | 20 | 6.0% | 65.3% | Type II (missed) | 94.0% | 34.7% |
-| Skewed (log-normal) | 60 | 16.4% | 98.9% | Type II (missed) | 83.6% | 1.1% |
-| Heavy-tailed (t, 3 d.f.) | 6 | 0.0% | 11.4% | Type II (missed) | 100.0% | 88.6% |
-| Heavy-tailed (t, 3 d.f.) | 20 | 3.3% | 32.9% | Type II (missed) | 96.7% | 67.1% |
-| Heavy-tailed (t, 3 d.f.) | 60 | 0.6% | 70.3% | Type II (missed) | 99.4% | 29.7% |
-| Flat (uniform) | 6 | 1.0% | 6.1% | Type II (missed) | 99.0% | 93.9% |
-| Flat (uniform) | 20 | 8.3% | 20.4% | Type II (missed) | 91.7% | 79.6% |
-| Flat (uniform) | 60 | 2.8% | 86.9% | Type II (missed) | 97.2% | 13.1% |
+With 3 defective units in a lot of 6, half the lot is defective: more than the
+robust estimators can absorb, so that row is not meaningful.
 
-**At n = 60, the typical lot size:**
+| True shape of the lot | n | K-S rejects | S-W all units rejects | S-W healthy units rejects | Error measured |
+|---|---|---|---|---|---|
+| Normal | 6 | 0.1% | 4.2% | 1.4% | Type I (false alarm) |
+| Normal | 20 | 2.8% | 5.1% | 2.8% | Type I (false alarm) |
+| Normal | 60 | 0.3% | 4.5% | 2.1% | Type I (false alarm) |
+| Skewed (log-normal) | 6 | 0.4% | 15.5% | 2.5% | Power (Type II = 100% − value) |
+| Skewed (log-normal) | 20 | 6.0% | 65.3% | 28.4% | Power (Type II = 100% − value) |
+| Skewed (log-normal) | 60 | 16.4% | 98.9% | 85.9% | Power (Type II = 100% − value) |
+| Heavy-tailed (t, 3 d.f.) | 6 | 0.0% | 11.4% | 1.9% | Power (Type II = 100% − value) |
+| Heavy-tailed (t, 3 d.f.) | 20 | 3.3% | 32.9% | 5.0% | Power (Type II = 100% − value) |
+| Heavy-tailed (t, 3 d.f.) | 60 | 0.6% | 70.3% | 4.9% | Power (Type II = 100% − value) |
+| Flat (uniform) | 6 | 1.0% | 6.1% | 2.6% | Power (Type II = 100% − value) |
+| Flat (uniform) | 20 | 8.3% | 20.4% | 20.2% | Power (Type II = 100% − value) |
+| Flat (uniform) | 60 | 2.8% | 86.9% | 86.9% | Power (Type II = 100% − value) |
+| Normal + 1 defective unit | 6 | 0.0% | 79.8% | 2.7% | Type I (false alarm) |
+| Normal + 1 defective unit | 20 | 3.8% | 100.0% | 2.7% | Type I (false alarm) |
+| Normal + 1 defective unit | 60 | 0.4% | 100.0% | 3.2% | Type I (false alarm) |
+| Normal + 3 defective units | 6 | 0.0% | 6.6% | 6.6% | Type I (false alarm) |
+| Normal + 3 defective units | 20 | 5.1% | 99.8% | 4.7% | Type I (false alarm) |
+| Normal + 3 defective units | 60 | 1.1% | 100.0% | 3.0% | Type I (false alarm) |
 
-| True shape | Error measured | K-S | Shapiro–Wilk |
+**The first comparison, at n = 60** (Shapiro–Wilk on all units, before the
+refinement in [4.8](#48-refinement-screen-first-then-test)):
+
+| True shape | Error measured | K-S | Shapiro–Wilk (all units) |
 |---|---|---|---|
 | Normal | Type I (false alarm) | 0.3% | 4.5% |
 | Skewed | Type II (missed) | **83.6%** | 1.1% |
@@ -1149,8 +1228,9 @@ What the experiment showed:
 - **But K-S has a severe Type II problem.** With 60 units it passed 83.6% of
   skewed and 99.4% of heavy-tailed samples. A K-S "normal" carried almost no
   information.
-- **Shapiro–Wilk keeps false alarms at the intended level** (4.2–5.1%) and
-  catches 98.9% of skewed and 70.3% of heavy-tailed samples at n = 60.
+- **Shapiro–Wilk on all units keeps false alarms at the intended level**
+  (4.2–5.1%) on clean normal lots and catches 98.9% of skewed and 70.3% of
+  heavy-tailed samples at n = 60.
 - **With 6 units, neither test can do much.** K-S rejected almost nothing;
   Shapiro–Wilk caught 6–16% of the non-normal shapes. Six units are not enough to
   judge normality.
@@ -1180,41 +1260,138 @@ What the experiment showed:
    powerful general normality tests for small and moderate samples, the sizes
    this project works with.
 
-### 4.7 The decision: K-S + Shapiro-Wilk
+### 4.7 The second finding: defective units fool Shapiro-Wilk on all units
 
-The project standardises on **two** tests for every continuous parameter:
+The first comparison used lots in which every unit came from the same
+distribution. Real batches are different: the tool exists **because** some units
+are defective. The question for the normality test is whether the **healthy**
+units are normal, since the ±3·APD limits rely on that, not whether the whole
+batch, defects included, is.
+
+The defective-unit scenarios in [4.4](#44-results) show the problem (n = 60):
+
+| Lot | K-S | Shapiro–Wilk (all units) |
+|---|---|---|
+| Normal healthy units, no defects | 0.3% | 4.5% |
+| Normal healthy units + 1 defective unit | 0.4% | **100%** |
+| Normal healthy units + 3 defective units | 1.1% | **100%** |
+
+With a single defective unit, Shapiro–Wilk on all units rejected normality in
+**every** lot, although the healthy units were perfectly normal. Its denominator
+uses the ordinary mean and sum of squares, and its numerator gives the most weight
+to the extreme pair, so one far unit drags W down. On all units it answers "is the
+whole batch normal?", which in QA is "no" whenever a defect exists. That verdict
+adds nothing to the outlier list and wrongly casts doubt on the limits.
+
+K-S, standardised with the robust WM and APD, is not fooled by defects (0.4–1.1%).
+But [4.4](#44-results) showed it is nearly blind to non-normal healthy units.
+Neither set-up answered the right question.
+
+### 4.8 Refinement: screen first, then test
+
+The answer follows the project's robust approach: let the robust estimators
+decide which units are suspect, then ask the normality question only about the
+rest.
+
+1. **Screen:** flag the units outside WM ± 3·APD (they appear in the Outliers
+   sheet).
+2. **Test:** run Shapiro–Wilk on the remaining, healthy units.
+
+Results at n = 60 (from [4.4](#44-results)):
+
+| Healthy units are … | K-S | S-W all units | **S-W healthy units** | Error measured |
+|---|---|---|---|---|
+| Normal, no defects | 0.3% | 4.5% | **2.1%** | Type I (false alarm) |
+| Normal + 1 defective unit | 0.4% | 100% | **3.2%** | Type I (false alarm) |
+| Normal + 3 defective units | 1.1% | 100% | **3.0%** | Type I (false alarm) |
+| Skewed | 16.4% | 98.9% | **85.9%** | Power |
+| Flat | 2.8% | 86.9% | **86.9%** | Power |
+| Heavy-tailed | 0.6% | 70.3% | **4.9%** | Power |
+
+What screening first achieves:
+- **Defects no longer cause false alarms:** 2–3%, against 100% on all units.
+- **Shape problems of the healthy units are still caught:** 86% of skewed and
+  87% of flat populations, against 16% and 3% for K-S.
+
+What it can't do: **heavy tails**. The far values of a heavy-tailed healthy
+population fall outside the band and are screened out with the defects, so the
+test sees almost nothing unusual (4.9%). This is not a weakness of one test but a
+basic limit: from a single batch, "heavy-tailed healthy units" and "normal healthy
+units plus a few defective ones" look the same. The flagged-rate check (4.9)
+gives the signal, and engineering verification of the flagged units settles it.
+
+**Applied to the sample file:** Shapiro–Wilk on all 59 `clock` units rejected
+normality (W = 0.664, p ≈ 2·10⁻¹⁰) because of unit 361 (20.00). Screened first,
+the program tests the 58 healthy units: W = 0.972, p = 0.20, normal. Unit 361 is
+reported as the single outlier.
+
+### 4.9 The flagged-rate check
+
+The number of flagged units carries information of its own. A normal process
+puts only 0.27% of units outside the band, so the program compares the flagged
+count with that expectation (binomial test, details in
+[2.5.1](#251-flagged-rate-check-more-outliers-than-expected)). With 60 units,
+2 or more flagged units trigger "more outliers than expected".
+
+How often the check fires, alone and together with Shapiro–Wilk on the healthy
+units (n = 60, 1500 lots per row, seed 11):
+
+| Lot | Check fires | Check **or** S-W healthy fires |
+|---|---|---|
+| Normal, no defects | 3.1% | 5.0% |
+| Normal + 1 defective unit | 16.1% | 18.5% |
+| Normal + 3 defective units | 100% | 100% |
+| Heavy-tailed healthy units | 65.2% | 66.9% |
+| Skewed healthy units | 78.5% | 97.7% |
+| Flat healthy units | 0% | 87.5% |
+
+- **The two signals complement each other.** Shapiro–Wilk on the healthy units
+  sees skewed and flat shapes, and the check sees heavy tails and multiple
+  defects. Together they cover every shape tested, with a 5% false-alarm rate on
+  clean normal lots.
+- **When the check fires with defects present, it is right:** there *are* more
+  outliers than a normal process gives. Its message is "verify these units", not
+  "the process is broken".
+
+### 4.10 The decision: K-S + Shapiro-Wilk on the healthy units
 
 | Test | Role |
 |---|---|
-| **Shapiro–Wilk** | **Primary** normality check: decides whether the ±3·APD limits can be trusted as 99.7% bands |
+| **Shapiro–Wilk on the healthy units** | **Primary** normality check: are the units inside the limits normal, so that the ±3·APD band holds as a 99.7% band? |
+| **Flagged-rate check** | Are there more outliers than a normal process explains: many defects, or heavy-tailed healthy units? |
 | **Kolmogorov–Smirnov** | **Baseline**, unchanged from the original MATLAB code, so results stay comparable with earlier analyses |
 
-Reading them together:
+Shapiro–Wilk on all units is no longer reported: its only message, "there are
+outliers", is already in the Outliers sheet.
 
-| K-S | S-W | Interpretation | Action |
+Reading the results together:
+
+| S-W (healthy units) | More outliers than expected? | Interpretation | Action |
 |---|---|---|---|
-| normal | normal | Consistent with normal | Use the limits as intended |
-| normal | **not normal** | The common case: S-W saw what K-S can't (skew, tails, extreme units) | Trust S-W. Check the Q-Q plot and the Outliers sheet: if one or two faulty units explain it, the limits for the rest are fine; if the whole curve bends, treat the limits with care |
-| **not normal** | **not normal** | Clearly not normal | Treat the limits with care; investigate the process (drift, mixed batches) |
-| **not normal** | normal | Rare: one of K-S's few false alarms, or a gap in the middle of the distribution | Look at the CDF plot; rely mainly on S-W |
+| normal | no | Healthy units normal; outliers, if any, are as rare as expected | Use the limits; review the flagged units |
+| normal | **yes** | Healthy units look normal, but too many units are flagged: several defective units, or heavy tails | Verify the flagged units (retest, failure analysis) before relying on the limits |
+| **not normal** | no | The healthy units are skewed or flat | Treat the limits with care; check the Q-Q plot and histogram |
+| **not normal** | **yes** | The healthy population is clearly not normal | Treat the limits with care; investigate the process (drift, mixed batches) |
 
-Discrete parameters such as `noise` get neither test ([2.7](#27-discrete-parameters-noise)).
+K-S is kept for comparison: if it disagrees with Shapiro–Wilk, trust
+Shapiro–Wilk ([4.5](#45-why-k-s-misses-so-much-here)). Discrete parameters such as
+`noise` get neither test nor the check ([2.7](#27-discrete-parameters-noise)).
 
-**Applied to the sample file:** `clock` is the second row of this table. K-S says
-normal (p = 0.50), Shapiro–Wilk says not normal (p ≈ 2·10⁻¹⁰). The Q-Q plot and
-the Outliers sheet show the cause is a single unit (serial 361, 20.00); without
-it Shapiro–Wilk passes (p = 0.20).
+### 4.11 Remaining limitations
 
-### 4.8 Remaining limitations
-
-- **Sample size.** With fewer than ~20 units both tests have little power. The
-  report flags limits from fewer than 30 units as unreliable.
-- **Outlier sensitivity of S-W.** A single faulty unit can produce "not normal".
-  Always check the Outliers sheet and the Q-Q plot before concluding that the
-  process itself is non-normal.
+- **Heavy tails versus defects.** One batch can't tell heavy-tailed healthy units
+  from a few defective ones. The flagged-rate check raises the question;
+  verifying the flagged units answers it.
+- **Sample size.** With fewer than ~20 units all checks have little power, and a
+  single flagged unit already triggers the flagged-rate check. The report flags
+  limits from fewer than 30 units as unreliable.
+- **Screening depends on the band.** The healthy units are defined by WM ± 3·APD.
+  If the robust estimators break down (about half the lot defective), so does
+  the screening.
 - **Several metrics at once.** With four continuous metrics, each tested at 5%,
-  the chance of at least one false Shapiro–Wilk alarm is about 1 − 0.95⁴ ≈ 18.5%,
-  even if all are normal.
-- **Independence.** Both tests assume every unit comes from the same stable
+  the chance of at least one false alarm is about 1 − 0.95⁴ ≈ 18.5%, even if all
+  are normal (less in practice, because screening makes the test slightly
+  conservative).
+- **Independence.** All checks assume every unit comes from the same stable
   process. Drift over production order or mixed batches breaks this; check the
   *Data vs. sample* plot.
