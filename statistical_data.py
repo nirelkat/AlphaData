@@ -3,8 +3,7 @@
 Two kinds of parameters are handled:
 
 * continuous (clock, p70, p140, sfdr): mean, median, WM, sigma, APD, outliers
-  (WM +/- 3*APD), a check whether more units are flagged than a normal process
-  explains, shape (skewness, kurtosis) and two normality tests:
+  (WM +/- 3*APD), shape (skewness, kurtosis) and two normality tests:
   Kolmogorov-Smirnov (the original MATLAB baseline, on all units, standardised
   with WM and APD) and Shapiro-Wilk on the healthy units (inside the band).
 * discrete (noise): integer-valued data with few distinct values. Mean, WM,
@@ -28,9 +27,6 @@ KS_ALPHA = 0.05  # MATLAB kstest default significance level
 SW_ALPHA = 0.05  # Shapiro-Wilk significance level
 SW_MIN_N = 3  # Shapiro-Wilk needs at least 3 values
 
-# Share of units a normal process puts outside WM +/- 3*spread (0.27%).
-EXPECTED_OUTLIER_RATE = float(2 * stats.norm.sf(OUTLIER_FACTOR))
-FLAG_ALPHA = 0.05  # "more flagged units than a normal process explains" below this p
 
 # A parameter is treated as discrete when every value is a whole number and it
 # has at most this many distinct values (integer data with a wide spread is
@@ -77,9 +73,6 @@ class ContinuousStats:
     sw_p: float  # Shapiro-Wilk p-value
     sw_h0: float  # SW: 1 = normality rejected, 0 = not rejected, NaN = not run
     sw_n: int  # healthy units tested by Shapiro-Wilk
-    expected_outliers: float  # flagged units a normal process would give (n * 0.27%)
-    flag_p: float  # chance of this many flagged units or more from a normal process
-    flag_excess: bool  # True when flag_p < FLAG_ALPHA
     kind: str = field(default="continuous", init=False)
 
 
@@ -160,15 +153,6 @@ def statistical_data(x, parameter_name):
     else:
         sw_statistic = sw_p = sw_h0 = np.nan
 
-    # Flagged-rate check: is the number of flagged units more than a normal
-    # process would produce (0.27% outside the band)? Too many flags mean either
-    # many defective units or heavy-tailed healthy units - worth verifying
-    # before trusting the limits.
-    flagged = int(outliers.sum())
-    expected_outliers = valid.size * EXPECTED_OUTLIER_RATE
-    flag_p = float(stats.binom.sf(flagged - 1, valid.size, EXPECTED_OUTLIER_RATE)) if flagged else 1.0
-    flag_excess = bool(flag_p < FLAG_ALPHA)
-
     return ContinuousStats(
         name=parameter_name, n=int(valid.size), missing=int(x.size - valid.size),
         average=average, median=median, wm=wm, sigma=sigma, apd=apd,
@@ -176,7 +160,6 @@ def statistical_data(x, parameter_name):
         outliers=outliers, skewness=skewness, kurtosis=kurtosis,
         ks_statistic=ks_statistic, ks_p=ks_p, ks_h0=ks_h0,
         sw_statistic=sw_statistic, sw_p=sw_p, sw_h0=sw_h0, sw_n=sw_n,
-        expected_outliers=expected_outliers, flag_p=flag_p, flag_excess=flag_excess,
     )
 
 

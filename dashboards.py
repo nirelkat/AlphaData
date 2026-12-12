@@ -185,8 +185,6 @@ def continuous_dashboard(fig, values, serials, st, page_label, source):
         ("Band", f"{_f(st.band_low)} … {_f(st.band_high)}"),
         ("Count", f"{len(out_serials)}"),
         ("Serials", _serial_list(out_serials)),
-        ("Expected if normal", f"{st.expected_outliers:.2f}"),
-        ("More than expected?", _excess_text(st)),
         ("Normality: Kolmogorov–Smirnov (α = 0.05)", None),
         ("D statistic", _f(st.ks_statistic)),
         ("p-value", _f(st.ks_p, 3, g=True)),
@@ -358,8 +356,7 @@ def summary_dashboard(fig, test, results, parameter_order, page_label, source):
     # ---- Continuous summary table -------------------------------------------
     ax_cont.axis("off")
     ax_cont.set_title("Continuous parameters", loc="left")
-    ax_cont.text(1, 1.02, "orange = normality rejected   ·   red = outliers found   ·   "
-                 "(high) = more outliers than a normal process explains",
+    ax_cont.text(1, 1.02, "orange = normality rejected   ·   red = outliers found",
                  transform=ax_cont.transAxes, ha="right", va="bottom", fontsize=8,
                  color=INK_SECONDARY)
     rows = []
@@ -369,7 +366,7 @@ def summary_dashboard(fig, test, results, parameter_order, page_label, source):
                      _f(s.apd), _f(s.skewness, 2),
                      _f(s.ks_p, 3, g=True), _normal_verdict(s.ks_h0),
                      _f(s.sw_p, 3, g=True), _normal_verdict(s.sw_h0),
-                     f"{int(s.outliers.sum())}" + (" (high)" if s.flag_excess else "")])
+                     f"{int(s.outliers.sum())}"])
     if rows:
         labels = ["Parameter", "n", "Mean", "Median", "WM", "σ", "APD", "Skew",
                   "K-S p", "K-S\nnormal?", "S-W p\n(healthy)", "S-W\nnormal?", "Outliers"]
@@ -713,12 +710,6 @@ def _h0_text(h0):
     if np.isnan(h0):
         return "– (not run)"
     return "1 (rejected)" if h0 else "0 (not rejected)"
-
-
-def _excess_text(st):
-    if not st.outliers.any():
-        return "no"
-    return f"yes (p = {st.flag_p:.2g})" if st.flag_excess else f"no (p = {st.flag_p:.2g})"
 
 
 def _normal_verdict(h0):

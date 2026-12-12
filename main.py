@@ -41,10 +41,7 @@ def print_continuous(st, serials):
     print(f"S-W      : W = {st.sw_statistic:.4f}   p-value = {st.sw_p:.4g}   "
           f"h0 = {st.sw_h0:g}   (healthy units: {st.sw_n} of {st.n})")
     print("           h0 = 1: normality rejected at alpha = 0.05")
-    print(f"outliers = {_outlier_text(st.outliers, serials)}")
-    verdict = "MORE than a normal process explains" if st.flag_excess else "consistent with a normal process"
-    print(f"           expected if normal: {st.expected_outliers:.2f} -> {verdict} "
-          f"(p = {st.flag_p:.3g})\n")
+    print(f"outliers = {_outlier_text(st.outliers, serials)}\n")
 
 
 def print_discrete(st, serials):
