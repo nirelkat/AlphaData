@@ -10,14 +10,15 @@ it reports is calculated, and why the analysis is built the way it is.
   - [1.1 Purpose](#11-purpose)
   - [1.2 What it does](#12-what-it-does)
   - [1.3 Quick start](#13-quick-start)
-  - [1.4 Command-line usage](#14-command-line-usage)
-  - [1.5 Input format](#15-input-format)
-  - [1.6 Parameters](#16-parameters)
-  - [1.7 Architecture](#17-architecture)
-  - [1.8 Dashboards and navigation](#18-dashboards-and-navigation)
-  - [1.9 Thresholds & outliers report](#19-thresholds--outliers-report)
-  - [1.10 Dashboard export](#110-dashboard-export)
-  - [1.11 Sample data generator](#111-sample-data-generator)
+  - [1.4 Running on your own data](#14-running-on-your-own-data)
+  - [1.5 Command-line usage](#15-command-line-usage)
+  - [1.6 Input format](#16-input-format)
+  - [1.7 Parameters](#17-parameters)
+  - [1.8 Architecture](#18-architecture)
+  - [1.9 Dashboards and navigation](#19-dashboards-and-navigation)
+  - [1.10 Thresholds & outliers report](#110-thresholds--outliers-report)
+  - [1.11 Dashboard export](#111-dashboard-export)
+  - [1.12 Sample data generator](#112-sample-data-generator)
 - [2. Statistical methodology & robust estimators](#2-statistical-methodology--robust-estimators)
   - [2.1 Notation and why robust estimators](#21-notation-and-why-robust-estimators)
   - [2.2 Mean, median, standard deviation](#22-mean-median-standard-deviation)
@@ -84,7 +85,7 @@ How the tool serves each of these three goals:
 |---|---|
 | **Understand each metric's distribution** | One dashboard page per metric: data in production order, histogram with a smoothed density curve, cumulative distribution and summary statistics. Robust statistics (WM, APD) describe the bulk of the data without being pulled by a few bad units |
 | **Evaluate normality** | Two tests per continuous metric: **Shapiro–Wilk on the healthy units** (primary; the units outside the limits are screened out first, so defective units can't distort it) and **Kolmogorov–Smirnov** (baseline from the original MATLAB code). Read together with the Q-Q plot, skewness and kurtosis. See [Chapter 3](#3-normality-testing--mathematical-foundations) and [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |
-| **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. The limits and every unit outside them (by serial number) are saved to an Excel [thresholds & outliers report](#19-thresholds--outliers-report) |
+| **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. The limits and every unit outside them (by serial number) are saved to an Excel [thresholds & outliers report](#110-thresholds--outliers-report) |
 
 The acceptance thresholds here are **statistical**. They describe what is normal
 for the population that was measured, not what the product specification allows.
@@ -124,7 +125,61 @@ file. The third prints the statistics to the console, writes
 `sample_measurements_thresholds.xlsx` next to the input file and opens the
 dashboard window.
 
-### 1.4 Command-line usage
+These commands use **generated test data**. To analyse your own measurements, see
+[1.4 Running on your own data](#14-running-on-your-own-data).
+
+### 1.4 Running on your own data
+
+The program analyses **exactly the file you name** after `main.py`. There is no
+file name inside the code, and nothing is generated or picked automatically.
+
+**1. Prepare the file.** An Excel workbook with a header row containing `serial`
+(or `SN`), `clock`, `p70`, `p140`, `noise` and `sfdr`, then one row per unit in
+production or test order. The table may start anywhere on the sheet, the columns
+may be in any order, extra columns are ignored, and blank or text cells count as
+missing. Details: [1.6 Input format](#16-input-format).
+
+**2. Run it on that file:**
+
+```bash
+python main.py my_batch.xlsx
+```
+
+If the file is in another folder, give the full path, in quotes if it contains
+spaces:
+
+```bash
+python main.py "C:\QA\Lot 42\my_batch.xlsx"
+```
+
+If the data is not on the first worksheet, add `--sheet "Sheet name"`.
+
+**3. What gets written:**
+
+| File | When | Notes |
+|---|---|---|
+| Your input file | Never changed | Only read |
+| `my_batch_thresholds.xlsx`, next to the input | Every run | Named after the input, so each dataset gets its own report. **Overwritten** on the next run of the same file; use `--report FILE` to keep versions ([1.10](#110-thresholds--outliers-report)) |
+| Dashboard pages (PNG / PDF) | Only with `--export DIR`, or when you click **Save PNG** / **Save PDF** | Window saves go to `my_batch_dashboards/` next to the input ([Saving pages](#saving-pages)) |
+
+**4. What to look at first:**
+- **Outliers sheet** of the report: the serial numbers of the units outside the
+  limits, units that failed several parameters first.
+- **Thresholds sheet:** `Normal? (S-W)` says whether the limits can be trusted,
+  and the Note column warns about small samples and other issues
+  ([4.9](#49-the-decision-k-s--shapiro-wilk-on-the-healthy-units)).
+
+**Which data is analysed:** always the file in the command.
+
+| Command | Analyses | Writes |
+|---|---|---|
+| `python main.py sample_measurements.xlsx` | The generated test file | `sample_measurements_thresholds.xlsx` |
+| `python main.py batch_A.xlsx` | Another generated file ([1.12](#112-sample-data-generator)) | `batch_A_thresholds.xlsx` |
+| `python main.py lot_2027_01.xlsx` | Your real measurements | `lot_2027_01_thresholds.xlsx` |
+
+The test-data generator is not involved when you analyse real data.
+
+### 1.5 Command-line usage
 
 | Option | Meaning |
 |---|---|
@@ -150,7 +205,7 @@ a minute):
 python simulate_normality_tests.py
 ```
 
-### 1.5 Input format
+### 1.6 Input format
 
 The layout follows `reference_data.xlsx`: a header row with `serial`, `clock`,
 `p70`, `p140`, `noise`, `sfdr`, then one row per product.
@@ -163,7 +218,7 @@ The layout follows `reference_data.xlsx`: a header row with `serial`, `clock`,
   as missing and ignored.
 - **Serial numbers:** kept as text, so leading zeros (`020`) survive.
 
-### 1.6 Parameters
+### 1.7 Parameters
 
 | Column   | Typical values                    | Type | Notes |
 |----------|-----------------------------------|------|-------|
@@ -180,7 +235,7 @@ repository as a baseline reference.
 The type is **detected automatically**, not hard-coded (see
 [2.7 Discrete parameters](#27-discrete-parameters-noise)).
 
-### 1.7 Architecture
+### 1.8 Architecture
 
 ```
  Excel workbook
@@ -212,7 +267,7 @@ The type is **detected automatically**, not hard-coded (see
 | `create_dummy_excel.py` | Test data generator |
 | `reference_data.xlsx` | Real reference measurements |
 
-### 1.8 Dashboards and navigation
+### 1.9 Dashboards and navigation
 
 #### One window, six pages
 
@@ -299,11 +354,11 @@ Mean, WM and APD aren't shown, and no normality test is run (see
   - The navigation bar isn't included in the saved file. A confirmation appears
     in the window's top-right corner.
 - **All pages at once, without the window:** use `--export DIR` (see
-  [1.4 Command-line usage](#14-command-line-usage)).
+  [1.5 Command-line usage](#15-command-line-usage)).
 - **Manual:** the standard matplotlib toolbar save icon also works, but it saves
   the window as shown, navigation bar included.
 
-### 1.9 Thresholds & outliers report
+### 1.10 Thresholds & outliers report
 
 Every run writes an Excel workbook with the acceptance limits and the units that
 fall outside them. By default it is saved next to the input file as
@@ -372,18 +427,24 @@ two normality tests and what to do when they disagree.
   unreliable in the Note column. The 6-unit `reference_data.xlsx` gets this note
   on every parameter.
 
-### 1.10 Dashboard export
+### 1.11 Dashboard export
 
 `--export DIR` saves every page (`--format png`, `pdf` or `both`) without any
 clicking; PDF export also writes one combined `<name>_report.pdf`. Single pages
 can be saved from the window with **Save PNG** / **Save PDF** (see
 [Saving pages](#saving-pages)).
 
-### 1.11 Sample data generator
+### 1.12 Sample data generator
 
-`create_dummy_excel.py` writes a reproducible test file, `sample_measurements.xlsx`.
-It uses the same layout as `reference_data.xlsx` (table at B3, columns `serial`,
-`clock`, `p70`, `p140`, `noise`, `sfdr`) and has 60 rows.
+`create_dummy_excel.py` writes a **simulated** test file, `sample_measurements.xlsx`:
+random values shaped like the real data, for trying out the tool. It uses the
+same layout as `reference_data.xlsx` (table at B3, columns `serial`, `clock`,
+`p70`, `p140`, `noise`, `sfdr`) and has 60 rows by default.
+
+**When the file exists.** It is created **only when you run the generator**;
+`main.py` never runs it, it only reads the file you name. Generated files are not
+stored in the repository (`.gitignore`), so a fresh copy of the project has no
+sample file until you generate one.
 
 The distributions:
 - **`clock`:** normal with mean 13.0 and std 0.9, kept between 11 and 15 (values
@@ -402,7 +463,46 @@ The edge cases:
 python create_dummy_excel.py
 ```
 
-Options: `python create_dummy_excel.py my_file.xlsx --rows 100 --seed 7`.
+| Option | Meaning | Default |
+|---|---|---|
+| `output` (first argument) | File to write | `sample_measurements.xlsx` |
+| `--rows N` | Number of units | 60 |
+| `--seed S` | Random seed | 42 |
+
+**Same seed, same file; new seed, new dataset.** The random values come from a
+generator started with the seed, so the default always produces exactly the same
+60 rows. Any other seed gives **new random values from the same distributions**:
+a new dataset that is similar, but not identical. Give each one its own file
+name so it doesn't overwrite another:
+
+```bash
+python create_dummy_excel.py batch_A.xlsx --seed 1
+```
+
+```bash
+python create_dummy_excel.py batch_B.xlsx --seed 2 --rows 120
+```
+
+Then analyse it like any other file, e.g. `python main.py batch_A.xlsx`.
+
+**What changes and what stays.** Between seeds, the measured values and the serial
+numbers change. The planted test cases stay in the same rows (row 4 `clock` =
+20.00, blanks in rows 11 and 26, `N/A` in row 13), so every generated file still
+exercises the same edge cases.
+
+**Changing the distributions.** To generate data with a different shape, edit the
+constants at the top of `create_dummy_excel.py`:
+
+| Constant | Controls |
+|---|---|
+| `CLOCK_MEAN`, `CLOCK_STD`, `CLOCK_RANGE` | `clock`: mean, spread and allowed range |
+| `NORMAL_SPECS` | Mean and spread of `p70`, `p140`, `sfdr` |
+| `NOISE_VALUES`, `NOISE_PROBABILITIES` | Possible `noise` values and how often each occurs |
+| `OUTLIER_ROW`, `OUTLIER_VALUE`, `BLANK_CELLS`, `TEXT_CELLS` | The planted test cases |
+
+Each parameter is drawn independently, so generated files have no real
+relationships between parameters: correlations on the summary page are random
+noise.
 
 ---
 
