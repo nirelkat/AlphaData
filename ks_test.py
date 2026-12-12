@@ -11,7 +11,7 @@ empirical CDF and the normal CDF; h0 = 1 means normality is rejected.
 
 Kept as the baseline from the original MATLAB code. Because WM and APD are
 estimated from the same data, the p-value is too large (Lilliefors effect) and
-the test misses most real departures from normality - see README sections
+the test misses most real departures from normality - see SYSTEM_BOOK.md sections
 3.2 and 4.5.
 """
 

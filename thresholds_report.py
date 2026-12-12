@@ -200,7 +200,7 @@ def _info_frame(source, rows, thresholds, outliers):
         ("When the tests disagree",
          "S-W 'no' with K-S 'yes' is the common case: the healthy units are not normal "
          "(skewed or flat) and K-S lacks the power to see it. Trust S-W and check the Q-Q "
-         "plot. See the README chapter 'Methodological evolution'."),
+         "plot. See SYSTEM_BOOK.md, chapter 4 'Methodological evolution'."),
         ("How to read the limits",
          "These are statistical acceptance thresholds: what is normal for the measured "
          "population, not product specification limits. For normal data the continuous "

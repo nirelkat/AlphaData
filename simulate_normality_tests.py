@@ -19,7 +19,7 @@ The question each test should answer is "are the HEALTHY units normal?":
 Usage:
     python simulate_normality_tests.py [--reps 2000] [--seed 2026] [--sizes 6 20 60]
 
-Prints a Markdown table (as used in the README, chapter "Methodological evolution").
+Prints a Markdown table (as used in SYSTEM_BOOK.md, chapter "Methodological evolution").
 """
 
 import argparse

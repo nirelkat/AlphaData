@@ -4,7 +4,7 @@ The program's primary normality check. It is run on the HEALTHY units only:
 the units inside the acceptance band WM +/- 3*APD. Screening first matters
 because on all units a single defective unit is enough for Shapiro-Wilk to
 reject normality, while the question the limits depend on is whether the
-healthy population is normal (README sections 3.3 and 4.7-4.8).
+healthy population is normal (SYSTEM_BOOK.md sections 3.3 and 4.7-4.8).
 
     W = (sum a_i x_(i))^2 / sum (x_i - mean)^2
 
