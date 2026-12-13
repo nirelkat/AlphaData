@@ -1457,13 +1457,12 @@ Shapiro–Wilk ([4.5](#45-why-k-s-misses-so-much-here)). Discrete parameters suc
 AlphaData started as a MATLAB project and was ported to Python. This chapter
 collects everything that relates to the original MATLAB code: what was kept
 exactly, what was fixed during the port, what was renamed, and what was added.
-The original scripts are listed in [`matlab_reference/`](matlab_reference/README.md).
+The original scripts are kept in [`matlab_reference/`](matlab_reference/README.md).
 
 ### 5.1 The original MATLAB code
 
 The baseline consisted of four pieces, kept unchanged as `.m` files in
-[`matlab_reference/`](matlab_reference/README.md), where they are also listed with
-notes:
+[`matlab_reference/`](matlab_reference/README.md):
 
 | MATLAB file | What it did |
 |---|---|
