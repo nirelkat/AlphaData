@@ -582,18 +582,43 @@ w_i =
 
 ### 2.4 APD – Absolute Pairwise Difference (Rousseeuw–Croux Sₙ)
 
-APD is a robust measure of spread: an outlier-resistant replacement for σ.
+APD is a robust measure of spread: an outlier-resistant replacement for σ. It is
+computed in three steps:
+
+| Step | Formula | Meaning |
+|---|---|---|
+| 1 | dᵢ = median of \|xᵢ − xⱼ\| over all j ≠ i | For each value xᵢ: the typical distance to all the other values |
+| 2 | m = median of d₁, …, dₙ | The typical value of those distances |
+| 3 | APD = 1.1926 · m | Scaled so that APD equals σ on average for normal data |
+
+The same in mathematical notation:
 
 ```math
-\mathrm{APD} = S_n = c \cdot \operatorname{med}_{i} \left( \operatorname{med}_{j \ne i} \left| x_i - x_j \right| \right),
-\qquad c = 1.1926
+d_i = \underset{j \neq i}{\mathrm{med}} \; \lvert x_i - x_j \rvert
 ```
 
-1. For each value xᵢ, take the **median distance** to all other values. This is
-   the typical distance from that point to the rest of the data.
-2. Take the **median of those medians**.
-3. Multiply by c = 1.1926. This constant makes Sₙ equal to σ on average when the
-   data is normal, so APD and σ can be compared directly.
+```math
+m = \underset{i}{\mathrm{med}} \; d_i
+```
+
+```math
+\mathrm{APD} = S_n = c \cdot m, \qquad c = 1.1926
+```
+
+**Example** with the five values 1, 2, 3, 4 and 100 (100 is an outlier):
+
+| xᵢ | Distances to the other values | dᵢ (median) |
+|---|---|---|
+| 1 | 1, 2, 3, 99 | 2.5 |
+| 2 | 1, 1, 2, 98 | 1.5 |
+| 3 | 2, 1, 1, 97 | 1.5 |
+| 4 | 3, 2, 1, 96 | 2.5 |
+| 100 | 99, 98, 97, 96 | 97.5 |
+
+m = median(2.5, 1.5, 1.5, 2.5, 97.5) = 2.5, so APD = 1.1926 × 2.5 = **2.98**.
+The outlier only affects its own row, and the median ignores that row. The
+standard deviation of the same five values is 43.6, inflated by the single
+outlier.
 
 Properties:
 - **Breakdown point of 50%:** almost half the data can be replaced by arbitrary
