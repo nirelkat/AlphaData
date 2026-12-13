@@ -320,7 +320,7 @@ Used for integer-valued data such as `noise`:
 
 | Plot | What it shows |
 |---|---|
-| **Data vs. sample** | Measurements with whole-number y-ticks and the mode line. Side bars show how many samples sit at each value. A strip below tracks the **rolling share of the mode** over the sample order, which reveals drift (e.g. readings moving from −104 to −105) |
+| **Data vs. sample** | Measurements in row order with whole-number y-ticks and the mode line. Side bars show how many samples sit at each value. Clusters of off-mode readings or a drift (e.g. readings moving from −104 to −105) are visible directly |
 | **Value counts** | One bar per value, labelled `value: count (percent)`, e.g. `−104: 45 (75%)`. The mode is orange; outlier values are red |
 | **Cumulative distribution** | Percentage of samples at or below each value |
 | **Frequency distribution** | Table of value, count, share and cumulative share. The mode row and outlier rows are highlighted |
@@ -658,8 +658,6 @@ the continuous statistics.
   wins.
 - **Mode share / off-mode share:** the fraction of samples at the mode, and its
   complement.
-- **Rolling mode share:** the fraction of samples equal to the mode within a
-  trailing window. The window is about n/10 samples, kept between 3 and 20.
 
 Why discrete parameters get separate treatment:
 - **Mean, WM and APD mislead.** With most readings identical, APD is 0 and the

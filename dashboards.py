@@ -9,7 +9,7 @@ Continuous parameter page (2 x 2 plots + statistics panel):
     empirical CDF vs. normal | normal Q-Q plot
 
 Discrete parameter page (2 x 2 plots + statistics panel):
-    data vs. sample index (integer ticks, side count bars, rolling mode share)
+    data vs. sample index (integer ticks, side count bars)
     bar chart with count/percentage labels | cumulative distribution
     frequency table
 
@@ -207,7 +207,7 @@ def discrete_dashboard(fig, values, serials, st, page_label, source):
     cell_data, ax_bar, ax_cdf, ax_table, ax_panel = _page_layout(
         fig, f"{st.name}  -  discrete (integer) parameter", page_label, source,
         split_first=True)
-    ax_data, ax_margin, ax_roll = cell_data
+    ax_data, ax_margin = cell_data
     index = np.arange(1, x.size + 1)
     mode_label = _f(st.mode, g=True)
 
@@ -235,7 +235,7 @@ def discrete_dashboard(fig, values, serials, st, page_label, source):
     ax_data.set_yticks(levels if levels.size <= 15 else
                        MaxNLocator(integer=True).tick_values(lo, hi))
     ax_data.set_ylim(lo - 0.6, hi + 0.6)
-    ax_data.tick_params(labelbottom=False)
+    ax_data.set_xlabel("Sample index (row order)")
     ax_data.legend(loc="upper right", ncol=3, fontsize=7)
 
     ax_margin.barh(levels, counts, height=0.6, color=DATA, alpha=0.8)
@@ -247,15 +247,6 @@ def discrete_dashboard(fig, values, serials, st, page_label, source):
     ax_margin.tick_params(labelleft=False, labelsize=7)
     ax_margin.set_xlabel("count", fontsize=8)
     ax_margin.grid(axis="y", visible=False)
-
-    ax_roll.plot(index, st.rolling_mode_share * 100, color=MEAN, lw=1.8,
-                 label=f"rolling share of {mode_label} ({st.rolling_window} samples)")
-    ax_roll.axhline(st.mode_share * 100, color=INK_SECONDARY, ls=":", lw=1.2,
-                    label=f"overall {st.mode_share:.0%}")
-    ax_roll.set_ylim(-5, 105)
-    ax_roll.set_ylabel("% at mode", fontsize=8)
-    ax_roll.set_xlabel("Sample index (row order)")
-    ax_roll.legend(loc="upper left", ncol=2, fontsize=7, bbox_to_anchor=(0, -0.62))
 
     # ---- Bar chart with count / percentage labels --------------------------
     colors = [OUTLIER if out else (MEAN if lvl == st.mode else DATA)
@@ -609,12 +600,10 @@ def _page_layout(fig, title, page_label, source, split_first=False):
     gs = fig.add_gridspec(2, 3, width_ratios=[1, 1, 0.58], left=0.05, right=0.985,
                           top=0.9, bottom=0.12, wspace=0.24, hspace=0.42)
     if split_first:
-        sub = gs[0, 0].subgridspec(2, 2, width_ratios=[5, 1], height_ratios=[3, 1.3],
-                                   wspace=0.04, hspace=0.08)
+        sub = gs[0, 0].subgridspec(1, 2, width_ratios=[5, 1], wspace=0.04)
         ax_data = fig.add_subplot(sub[0, 0])
         ax_margin = fig.add_subplot(sub[0, 1], sharey=ax_data)
-        ax_roll = fig.add_subplot(sub[1, 0], sharex=ax_data)
-        first = (ax_data, ax_margin, ax_roll)
+        first = (ax_data, ax_margin)
     else:
         first = fig.add_subplot(gs[0, 0])
     axes = [first, fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, 0]),

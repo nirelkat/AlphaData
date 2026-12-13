@@ -163,8 +163,6 @@ class DiscreteStats:
     sigma: float
     band: float  # outlier threshold: |x - mode| > band
     outliers: np.ndarray  # boolean mask over all rows
-    rolling_window: int  # samples per window for the rolling mode share
-    rolling_mode_share: np.ndarray  # per row, NaN until the window is full
     kind: str = field(default="discrete", init=False)
 
 
@@ -189,16 +187,11 @@ def discrete_data(x, parameter_name):
     with np.errstate(invalid="ignore"):
         outliers = np.abs(x - mode) > band
 
-    # Rolling share of the mode over the sample order (trailing window).
-    window = int(np.clip(round(valid.size / 10), 3, 20))
-    is_mode = np.where(np.isnan(x), np.nan, (x == mode).astype(float))
-    rolling = _rolling_mean(is_mode, window)
-
     return DiscreteStats(
         name=parameter_name, n=int(valid.size), missing=int(x.size - valid.size),
         values=values, counts=counts, mode=mode, mode_share=mode_share,
         off_mode_share=1.0 - mode_share, median=median, sigma=sigma, band=band,
-        outliers=outliers, rolling_window=window, rolling_mode_share=rolling,
+        outliers=outliers,
     )
 
 
@@ -215,14 +208,3 @@ def analyse(x, parameter_name):
 def _valid(x):
     x = np.asarray(x, dtype=float).ravel()
     return x[~np.isnan(x)]
-
-
-def _rolling_mean(values, window):
-    """Trailing mean over ``window`` rows, ignoring NaN; NaN until the window fills."""
-    out = np.full(values.shape, np.nan)
-    for i in range(window - 1, values.size):
-        chunk = values[i - window + 1:i + 1]
-        chunk = chunk[~np.isnan(chunk)]
-        if chunk.size:
-            out[i] = chunk.mean()
-    return out
