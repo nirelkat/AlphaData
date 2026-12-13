@@ -9,10 +9,10 @@ sigma when APD = 0) and the result is compared with the standard normal
 distribution. The statistic D is the largest vertical gap between the data's
 empirical CDF and the normal CDF; h0 = 1 means normality is rejected.
 
-Kept as the baseline from the original MATLAB code. Because WM and APD are
-estimated from the same data, the p-value is too large (Lilliefors effect) and
-the test misses most real departures from normality - see SYSTEM_BOOK.md sections
-3.2 and 4.5.
+Kept as the baseline from the original MATLAB code. Because WM and APD come
+from the same data, the transformed values already suit the normal curve, so the
+test is lenient and misses most real departures from normality - see
+SYSTEM_BOOK.md sections 3.2.9 and 4.5.
 """
 
 import numpy as np

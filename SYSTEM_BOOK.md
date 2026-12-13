@@ -1317,11 +1317,12 @@ What the experiment showed:
 
 ### 4.5 Why K-S misses so much here
 
-1. **Parameters estimated from the same sample.** The reference curve N(WM, APD)
-   is fitted to the data before being compared with it, so the gap D comes out
-   small and the p-value too large (the Lilliefors effect,
-   [3.2.9](#329-how-this-programs-setup-affects-the-test)). The test becomes
-   conservative: few false alarms, but also few detections.
+1. **The data is transformed with its own centre and spread.** Each value is
+   converted to z = (x − WM) / APD using WM and APD of the same data, so the
+   transformed data already suits the normal curve it is compared with. The gap
+   D comes out small and the p-value large
+   ([3.2.9](#329-how-this-programs-setup-affects-the-test)), so the test is
+   lenient: few false alarms, but also few detections.
 2. **One number from the middle.** D is the single largest gap, which usually
    occurs near the centre of the distribution, where the staircase wobbles most.
    Tail differences, exactly what skew and heavy tails produce, rarely determine D
@@ -1490,9 +1491,9 @@ These calculations follow the MATLAB code exactly:
 | Outliers | `I = (x > WM+3*APD) \| (x < WM-3*APD)` | `statistical_data.py` | Same band; σ replaces APD when APD = 0 (see 5.3) |
 | K-S test | `[h0, p_normal] = kstest((x - WM)/APD)` | `ks_test.py` | Same standardisation z = (x − WM) / APD, tested against N(0, 1) at α = 0.05; `h0 = 1` means normality rejected, like MATLAB's `h` |
 
-The K-S test is kept **unchanged**, including fitting WM and APD on the same data
-without a Lilliefors correction, so that results stay comparable with analyses made
-with the MATLAB version ([3.2.9](#329-how-this-programs-setup-affects-the-test)).
+The K-S test is kept **unchanged**, including standardising with WM and APD of the
+same data, so that results stay comparable with analyses made with the MATLAB
+version ([3.2.9](#329-how-this-programs-setup-affects-the-test)).
 
 ### 5.3 Fixes made during the port
 
