@@ -1,8 +1,8 @@
 # MATLAB reference
 
-AlphaData was ported from a MATLAB project. This folder documents that original
-code, the baseline the Python version was built from. Nothing here is run by the
-Python program.
+AlphaData was ported from a MATLAB project. This folder holds that original
+code, the baseline the Python version was built from, as `.m` files and as
+listings below. Nothing here is run by the Python program.
 
 How the Python version relates to this code (formula parity, fixes, renamed
 outputs, additions) is explained in
@@ -10,21 +10,21 @@ outputs, additions) is explained in
 
 ## Contents
 
-| MATLAB file | Purpose | Python counterpart |
+| File in this folder | Purpose | Python counterpart |
 |---|---|---|
-| Main script (file name not recorded) | Loads the data, runs `statisticalData` on `clock` | `main.py` |
+| `main_script.m` | Loads the data, runs `statisticalData` on `clock`. The original file name was not recorded, so it is stored under this name | `main.py` |
 | `statisticalData.m` | Statistics, outliers, K-S test, three figures | `statistical_data.py`, `ks_test.py`, `dashboards.py` |
 | `WeightedMean.m` | Weighted mean (WM) | `weighted_mean.py` |
 | `AbsolutePairwiseDifference.m` | APD (Sₙ) | `absolute_pairwise_difference.py` |
-| `loadExcel.m` | Reads the Excel file into the struct `test` | **Not available**; reconstructed as `load_excel.py` |
+| `loadExcel.m` | Reads the Excel file into the struct `test` | **Not available** (not in this folder); reconstructed as `load_excel.py` |
 
 ## Original code
 
-The listings below are the original scripts as provided at the start of the
-project, unchanged, including the issues that were fixed in the Python port
-(see the notes after each listing).
+The `.m` files and the listings below are the original scripts as provided at
+the start of the project, unchanged, including the issues that were fixed in the
+Python port (see the notes after each listing).
 
-### Main script
+### Main script (`main_script.m`)
 
 ```matlab
 clear
@@ -130,28 +130,31 @@ Notes:
 
 ### `loadExcel.m`
 
-Not available. From the main script, it created a struct `test` with one field
-per parameter (`test.p1`, `test.p2`, …). `load_excel.py` replaces it.
+Not available, so it is not in this folder. From the main script, it created a
+struct `test` with one field per parameter (`test.p1`, `test.p2`, …).
+`load_excel.py` replaces it. If the original file turns up, add it here and check
+which Excel column it assigned to each of `test.p1` … `test.p5`.
 
-## Adding the original `.m` files
+## Running the files in MATLAB
 
-If the original MATLAB files are available, they can be kept in this folder for
-reference:
+`main_script.m` calls `loadExcel`, which is missing, so it doesn't run as is. To
+run it, either add the original `loadExcel.m` to this folder, or replace the line
+`loadExcel` in `main_script.m` with your own loading code. A minimal example
+(**not** part of the original code), for a sheet laid out like
+`reference_data.xlsx`, with headers in row 3 from column B:
 
-1. Copy them here with their original names, e.g. `statisticalData.m`,
-   `WeightedMean.m`, `AbsolutePairwiseDifference.m`, `loadExcel.m` and the main
-   script.
-2. Commit them like any other file. The Python program never reads or runs
-   them.
-3. If `loadExcel.m` turns up, compare it with `load_excel.py`. In particular,
-   check which Excel column it assigned to each of `test.p1` … `test.p5`.
+```matlab
+T = readtable('reference_data.xlsx', 'Range', 'B3');
+test.p1 = T.clock;
+test.p2 = T.p70;
+```
 
-**Checking parity with MATLAB.** To confirm that both versions give the same
+**Checking parity with the Python version.** To confirm that both give the same
 numbers:
 
-1. Remove or comment out the line `test.p1 = 70 + randn(...)` in the main script,
+1. Remove or comment out the line `test.p1 = 70 + randn(...)` in `main_script.m`,
    so MATLAB analyses the real data.
-2. Run the MATLAB main script and `python main.py <file>.xlsx` on the same Excel
+2. Run `main_script.m` in MATLAB and `python main.py <file>.xlsx` on the same Excel
    file.
 3. Compare `average`, `Median`, `WM`, `sigma`, `APD`, `h0` and `p_normal` from
    MATLAB with the Python console output for the same parameter (`p_normal` is

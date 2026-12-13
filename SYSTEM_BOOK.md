@@ -1461,12 +1461,13 @@ The original scripts are listed in [`matlab_reference/`](matlab_reference/README
 
 ### 5.1 The original MATLAB code
 
-The baseline consisted of four pieces (listed verbatim in
-[`matlab_reference/README.md`](matlab_reference/README.md)):
+The baseline consisted of four pieces, kept unchanged as `.m` files in
+[`matlab_reference/`](matlab_reference/README.md), where they are also listed with
+notes:
 
 | MATLAB file | What it did |
 |---|---|
-| Main script | Loaded the data (`loadExcel`), took `clock = test.p1` and `p70 = test.p2`, and called `statisticalData` for `clock` (the call for `p70` was commented out) |
+| Main script (`main_script.m`) | Loaded the data (`loadExcel`), took `clock = test.p1` and `p70 = test.p2`, and called `statisticalData` for `clock` (the call for `p70` was commented out) |
 | `statisticalData.m` | Mean, median, WM, σ, APD, outliers outside WM ± 3·APD, the K-S test, and three figures: data vs. sample, histogram, CDF vs. normal |
 | `WeightedMean.m` | The gap-weighted mean, with `weights(weights == Inf) = 200` |
 | `AbsolutePairwiseDifference.m` | APD: 1.1926 × the median of each value's median distance to the others |
