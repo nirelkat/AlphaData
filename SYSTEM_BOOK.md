@@ -71,6 +71,12 @@ For a short overview and the commands to get started, see the
   - [4.8 Refinement: screen first, then test](#48-refinement-screen-first-then-test)
   - [4.9 The decision: K-S + Shapiro-Wilk on the healthy units](#49-the-decision-k-s--shapiro-wilk-on-the-healthy-units)
   - [4.10 Remaining limitations](#410-remaining-limitations)
+- [5. MATLAB baseline & migration notes](#5-matlab-baseline--migration-notes)
+  - [5.1 The original MATLAB code](#51-the-original-matlab-code)
+  - [5.2 Formula parity](#52-formula-parity)
+  - [5.3 Fixes made during the port](#53-fixes-made-during-the-port)
+  - [5.4 Naming and output changes](#54-naming-and-output-changes)
+  - [5.5 Additions beyond the MATLAB baseline](#55-additions-beyond-the-matlab-baseline)
 
 ---
 
@@ -88,7 +94,7 @@ How the tool serves each of these three goals:
 | Goal | How it is addressed |
 |---|---|
 | **Understand each metric's distribution** | One dashboard page per metric: data in production order, histogram with a smoothed density curve, cumulative distribution and summary statistics. Robust statistics (WM, APD) describe the bulk of the data without being pulled by a few bad units |
-| **Evaluate normality** | Two tests per continuous metric: **Shapiro–Wilk on the healthy units** (primary; the units outside the limits are screened out first, so defective units can't distort it) and **Kolmogorov–Smirnov** (baseline from the original MATLAB code). Read together with the Q-Q plot, skewness and kurtosis. See [Chapter 3](#3-normality-testing--mathematical-foundations) and [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |
+| **Evaluate normality** | Two tests per continuous metric: **Shapiro–Wilk on the healthy units** (primary; the units outside the limits are screened out first, so defective units can't distort it) and **Kolmogorov–Smirnov** (the baseline test, kept for comparability with earlier analyses). Read together with the Q-Q plot, skewness and kurtosis. See [Chapter 3](#3-normality-testing--mathematical-foundations) and [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |
 | **Set acceptance thresholds** | Data-driven limits per metric: **WM ± 3·APD** for continuous metrics and **mode ± max(3σ, 1)** for integer metrics such as `noise`. The limits and every unit outside them (by serial number) are saved to an Excel [thresholds & outliers report](#110-thresholds--outliers-report) |
 
 The acceptance thresholds here are **statistical**. They describe what is normal
@@ -258,13 +264,14 @@ The type is **detected automatically**, not hard-coded (see
 | `statistical_data.py` | Continuous and discrete statistics and automatic type detection; calls the modules below |
 | `weighted_mean.py` | Weighted Mean (WM) |
 | `absolute_pairwise_difference.py` | APD (Sₙ) |
-| `ks_test.py` | Kolmogorov–Smirnov normality test, standardised with WM and APD (MATLAB baseline, [3.2](#32-kolmogorov-smirnov-test)) |
+| `ks_test.py` | Kolmogorov–Smirnov normality test, standardised with WM and APD (baseline, [3.2](#32-kolmogorov-smirnov-test)) |
 | `shapiro_wilk_test.py` | Shapiro–Wilk normality test, and selection of the healthy units it runs on ([3.3](#33-shapiro-wilk-test)) |
 | `dashboards.py` | Page drawing, the single-window viewer with navigation, Save and export |
 | `thresholds_report.py` | Thresholds & outliers Excel report |
 | `simulate_normality_tests.py` | Error-rate experiment behind [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |
 | `create_dummy_excel.py` | Test data generator |
 | `reference_data.xlsx` | Real reference measurements |
+| `matlab_reference/` | The original MATLAB code this project was ported from ([Chapter 5](#5-matlab-baseline--migration-notes)) |
 
 ### 1.9 Dashboards and navigation
 
@@ -569,8 +576,7 @@ w_i =
 - **Close pairs dominate.** Tightly packed values (small gaps) carry large weights;
   an isolated outlier sits next to a large gap and barely counts.
 - **Identical values get weight 200.** A gap of 0 would give an infinite weight.
-  Only those weights are replaced; no other weight is capped. This matches the
-  original MATLAB code (`weights(weights == Inf) = 200`).
+  Only those weights are replaced; no other weight is capped.
 - **Why 200 is safe:** all measurements are rounded to **2 decimal places**, so
   every non-zero gap is at least 0.01 and its weight at most 1 / 0.01 = 100.
   Identical values (200) therefore always carry the highest weight. If the data
@@ -761,7 +767,7 @@ If a metric is not normal, that promise breaks:
 This is why the normality assessment comes before trusting the thresholds. The
 program runs two normality tests on every continuous parameter: the
 [Kolmogorov–Smirnov test](#32-kolmogorov-smirnov-test) on all units, kept as the
-baseline from the original MATLAB code, and the
+baseline, and the
 [Shapiro–Wilk test](#33-shapiro-wilk-test) on the healthy units, the primary
 check. [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk)
 explains why both are there. Read either result together with the Q-Q plot,
@@ -772,7 +778,7 @@ How the two tests relate:
 
 | | Kolmogorov–Smirnov (K-S) | Shapiro–Wilk (S-W) |
 |---|---|---|
-| Role | Baseline, kept from the original MATLAB code | Primary normality check |
+| Role | Baseline, kept for comparability with earlier analyses | Primary normality check |
 | Units tested | All units | The **healthy** units, inside WM ± 3·APD |
 | What it compares | The data's cumulative curve with N(WM, APD) | The sorted values with the values a normal sample should have |
 | Statistic | D: the largest vertical gap (0 = perfect) | W: a squared-correlation-like number (1 = perfect) |
@@ -783,14 +789,8 @@ How the two tests relate:
 
 ### 3.2 Kolmogorov-Smirnov test
 
-This section explains what the K-S test (`kstest`) does step by step, how to read
-its outputs (the statistic D, the p-value and `h0`), and where it can mislead you.
-
-**About the name `p_normal`.** The original MATLAB code called the K-S p-value
-`p_normal` (`[h0, p_normal] = kstest(...)`). This program calls it the
-**K-S p-value**, in line with the **S-W p-value** of Shapiro–Wilk: both are
-ordinary p-values. Despite the old name, it is **not** the probability that the
-data is normal; [3.2.6](#326-from-d-to-a-p-value) explains what it measures.
+This section explains what the K-S test does step by step, how to read its
+outputs (the statistic D, the p-value and `h0`), and where it can mislead you.
 
 #### 3.2.1 The question it answers
 
@@ -926,8 +926,8 @@ up to 52 percentage points before the test objects.
 | `1` | `p < 0.05` | Normality **rejected**: a gap this large would be rare (under 5%) if the data were normal |
 | `0` | `p ≥ 0.05` | Normality **not rejected**: the data is *compatible* with normal. That isn't proof that it is normal |
 
-This follows MATLAB's `[h, p] = kstest(...)`. α = 0.05 is the false-alarm rate you
-accept, and two kinds of mistake are possible:
+α = 0.05 is the false-alarm rate you accept, and two kinds of mistake are
+possible:
 
 | | Data really normal | Data really not normal |
 |---|---|---|
@@ -964,7 +964,8 @@ job of the WM ± 3·APD band.
   data. D comes out smaller than it would against an independently known
   distribution, and the p-values are **too large**, making the test conservative.
   The textbook correction for this situation (estimated mean and σ) is the
-  **Lilliefors test**. The original MATLAB method is kept here.
+  **Lilliefors test**. The program keeps the uncorrected baseline so results
+  stay comparable with earlier analyses.
 - **Robust centre and spread.** Using WM and APD instead of mean and σ keeps
   outliers from distorting the model curve. Outliers then show up as large z
   values (serials 201 and 144 above sit at z ≈ −3.7 and −3.0).
@@ -1207,11 +1208,11 @@ behind it.
 
 ### 4.1 The starting point: K-S only
 
-The original MATLAB code tested normality with one line,
-`[h0, p_normal] = kstest((x - WM)/APD)`: the Kolmogorov–Smirnov test, with each
-value standardised by the robust centre WM and spread APD of the same sample
-(`p_normal` is what this program calls the K-S p-value). The Python port kept
-this exactly, so results could be compared with the MATLAB version.
+The project originally tested normality with the Kolmogorov–Smirnov test alone,
+with each value standardised by the robust centre WM and spread APD of the same
+sample, z = (x − WM) / APD. This set-up is kept unchanged as the baseline, so
+results stay comparable with earlier analyses (its origin is described in
+[Chapter 5](#5-matlab-baseline--migration-notes)).
 
 The project's purpose (evaluate normality, then set thresholds that are only
 meaningful for normal data) raised a question the test had never been asked:
@@ -1412,7 +1413,7 @@ reported as the single outlier.
 | Test | Role |
 |---|---|
 | **Shapiro–Wilk on the healthy units** | **Primary** normality check: are the units inside the limits normal, so that the ±3·APD band holds as a 99.7% band? |
-| **Kolmogorov–Smirnov** | **Baseline**, unchanged from the original MATLAB code, so results stay comparable with earlier analyses |
+| **Kolmogorov–Smirnov** | **Baseline**, unchanged from the project's original method, so results stay comparable with earlier analyses ([Chapter 5](#5-matlab-baseline--migration-notes)) |
 
 Shapiro–Wilk on all units is no longer reported: its only message, "there are
 outliers", is already in the Outliers sheet.
@@ -1448,3 +1449,96 @@ Shapiro–Wilk ([4.5](#45-why-k-s-misses-so-much-here)). Discrete parameters suc
 - **Independence.** Both tests assume every unit comes from the same stable
   process. Drift over production order or mixed batches breaks this; check the
   *Data vs. sample* plot.
+
+---
+
+## 5. MATLAB baseline & migration notes
+
+AlphaData started as a MATLAB project and was ported to Python. This chapter
+collects everything that relates to the original MATLAB code: what was kept
+exactly, what was fixed during the port, what was renamed, and what was added.
+The original scripts are listed in [`matlab_reference/`](matlab_reference/README.md).
+
+### 5.1 The original MATLAB code
+
+The baseline consisted of four pieces (listed verbatim in
+[`matlab_reference/README.md`](matlab_reference/README.md)):
+
+| MATLAB file | What it did |
+|---|---|
+| Main script | Loaded the data (`loadExcel`), took `clock = test.p1` and `p70 = test.p2`, and called `statisticalData` for `clock` (the call for `p70` was commented out) |
+| `statisticalData.m` | Mean, median, WM, σ, APD, outliers outside WM ± 3·APD, the K-S test, and three figures: data vs. sample, histogram, CDF vs. normal |
+| `WeightedMean.m` | The gap-weighted mean, with `weights(weights == Inf) = 200` |
+| `AbsolutePairwiseDifference.m` | APD: 1.1926 × the median of each value's median distance to the others |
+| `loadExcel.m` | **Not available.** Reconstructed as `load_excel.py` (see 5.3) |
+
+The Python functions were ported line by line from this code, but they have not
+been run side by side with MATLAB. If the MATLAB environment is available,
+running one Excel file through both and comparing the console output is the
+definitive parity check ([`matlab_reference/README.md`](matlab_reference/README.md)
+describes how).
+
+### 5.2 Formula parity
+
+These calculations follow the MATLAB code exactly:
+
+| Quantity | MATLAB | Python | Notes |
+|---|---|---|---|
+| Mean, median | `mean(x,"omitnan")`, `median(x,"omitnan")` | `statistical_data.py` | Missing values ignored, as in MATLAB |
+| σ | `std(x,"omitnan")` | `statistical_data.py` | Sample standard deviation (n − 1), as in MATLAB |
+| WM | `WeightedMean.m` | `weighted_mean.py` | Same rule: only gaps of exactly 0 get weight **200** (`weights(weights == Inf) = 200`); no other weight is capped. Valid because measurements are rounded to 0.01, so other weights are at most 100 ([2.3](#23-weighted-mean-wm)) |
+| APD (Sₙ) | `AbsolutePairwiseDifference.m` | `absolute_pairwise_difference.py` | Same: inner median over j ≠ i, outer median, × 1.1926 ([2.4](#24-apd--absolute-pairwise-difference-rousseeuwcroux-sₙ)) |
+| Outliers | `I = (x > WM+3*APD) \| (x < WM-3*APD)` | `statistical_data.py` | Same band; σ replaces APD when APD = 0 (see 5.3) |
+| K-S test | `[h0, p_normal] = kstest((x - WM)/APD)` | `ks_test.py` | Same standardisation z = (x − WM) / APD, tested against N(0, 1) at α = 0.05; `h0 = 1` means normality rejected, like MATLAB's `h` |
+
+The K-S test is kept **unchanged**, including fitting WM and APD on the same data
+without a Lilliefors correction, so that results stay comparable with analyses made
+with the MATLAB version ([3.2.9](#329-how-this-programs-setup-affects-the-test)).
+
+### 5.3 Fixes made during the port
+
+Problems found in the MATLAB code, and how the Python version handles them:
+
+| MATLAB issue | Effect | Python |
+|---|---|---|
+| `test.p1 = 70 + randn(size(test.p1)); % to be removed` | Replaced the real `clock` data with random numbers, so every result was computed on fake data | Removed |
+| Four lines plotted, three legend labels (`legend('data','mean','WM')`) | Outliers were labelled "mean", the mean line "WM", and the WM line had no label | Every element labelled correctly |
+| Only 5 of the 7 outputs requested | `h0` and `p_normal` were computed but never shown | Both normality results are shown everywhere |
+| APD = 0 when over half the values are identical | Zero-width outlier band (every value ≠ WM flagged) and division by zero in `kstest` | σ is used instead, with a warning ([2.4.1](#241-when-apd-is-0-console-warning)) |
+| No guard for an empty column or fewer than 2 values | Crashes or unexplained NaN | Clear error or explicit NaN; the column is skipped |
+| `M` grown inside the APD loop | Slow for large inputs | Preallocated |
+| CDF legend "Standard Normal CDF" | The curve is the normal CDF with mean WM and spread APD | Labelled "normal CDF (WM, APD)" |
+| Variables `range` and `clock` | Shadowed MATLAB built-ins | Renamed |
+| `loadExcel.m` missing | No way to read the data | `load_excel.py`: finds the table by its `serial` (or `SN`) header anywhere on the sheet and reads the columns **by name** |
+| Fixed histogram bin width (`'BinWidth',0.5`) | About 3 bars for `p70` / `p140`, too coarse | Automatic bin width ([2.8](#28-histogram-bins-and-density-curves)) |
+
+**Column mapping.** The MATLAB script used positions: `test.p1` was named `clock`
+and `test.p2` was named `p70`. In the reference Excel file the column order is
+different, so Python reads every column by its header name (`clock`, `p70`,
+`p140`, `noise`, `sfdr`) instead.
+
+### 5.4 Naming and output changes
+
+| MATLAB | Python | Why |
+|---|---|---|
+| `p_normal` | **K-S p-value** (`ks_p` in the code) | The old name suggests "the probability that the data is normal", which a p-value is not ([3.2.6](#326-from-d-to-a-p-value)). The new name matches the **S-W p-value** of the Shapiro–Wilk test |
+| `h0` | `h0` (`ks_h0` in the code), shown per test | Same meaning: 1 = normality rejected; Shapiro–Wilk has its own `h0` |
+| `statisticalData` | `statistical_data()` | Python naming |
+| `WeightedMean`, `AbsolutePairwiseDifference` | `weighted_mean()`, `absolute_pairwise_difference()` | Python naming |
+| `test.p1`, `test.p2` | `clock`, `p70`, `p140`, `noise`, `sfdr` | Named columns instead of positions |
+| Outputs `average, Median, WM, sigma, APD` | Fields `average, median, wm, sigma, apd` | One result object per parameter |
+| Three figures per parameter | One dashboard page per parameter, all in one window | Same three plots, plus a Q-Q plot and a statistics panel |
+
+### 5.5 Additions beyond the MATLAB baseline
+
+| Addition | Where |
+|---|---|
+| All five parameters analysed in one run | `main.py` |
+| Automatic detection and dedicated handling of discrete parameters (`noise`): mode, shares, frequency table, mode ± max(3σ, 1) | [2.7](#27-discrete-parameters-noise) |
+| **Shapiro–Wilk test on the healthy units**, as the primary normality check | [3.3](#33-shapiro-wilk-test), [Chapter 4](#4-methodological-evolution-why-we-added-shapiro-wilk) |
+| Skewness, excess kurtosis, Q-Q plot, smoothed density curve | [2.6](#26-skewness-and-excess-kurtosis), [2.9](#29-q-q-plot), [2.8](#28-histogram-bins-and-density-curves) |
+| Outliers listed by serial number, with robust z | [2.5](#25-outliers-and-acceptance-thresholds), [1.10](#110-thresholds--outliers-report) |
+| Interactive single-window dashboard with navigation and PNG / PDF export | [1.9](#19-dashboards-and-navigation), [1.11](#111-dashboard-export) |
+| Executive summary page: tables, correlation heatmap, overview box plot | [1.9](#19-dashboards-and-navigation) |
+| Excel thresholds & outliers report | [1.10](#110-thresholds--outliers-report) |
+| Test data generator and the normality-test simulation | [1.12](#112-sample-data-generator), [4.3](#43-the-experiment) |

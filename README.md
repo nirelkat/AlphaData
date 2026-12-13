@@ -48,7 +48,7 @@ For each of the five parameters (`clock`, `p70`, `p140`, `noise`, `sfdr`):
 | Test | Units tested | Role |
 |---|---|---|
 | **Shapiro–Wilk** | The healthy units inside WM ± 3·APD | **Primary** check: defective units can't distort it, and it detects skewed or flat healthy populations |
-| **Kolmogorov–Smirnov** | All units, standardised with WM and APD | **Baseline** kept from the original MATLAB code; rarely raises false alarms but misses most real departures |
+| **Kolmogorov–Smirnov** | All units, standardised with WM and APD | **Baseline** from the original MATLAB implementation; rarely raises false alarms but misses most real departures |
 
 Discrete parameters get neither test.
 
@@ -58,7 +58,8 @@ Discrete parameters get neither test.
 [2.7 Discrete parameters](SYSTEM_BOOK.md#27-discrete-parameters-noise) ·
 [3.2 Kolmogorov–Smirnov](SYSTEM_BOOK.md#32-kolmogorov-smirnov-test) ·
 [3.3 Shapiro–Wilk](SYSTEM_BOOK.md#33-shapiro-wilk-test) ·
-[4 Why these two tests](SYSTEM_BOOK.md#4-methodological-evolution-why-we-added-shapiro-wilk)
+[4 Why these two tests](SYSTEM_BOOK.md#4-methodological-evolution-why-we-added-shapiro-wilk) ·
+[5 MATLAB baseline](SYSTEM_BOOK.md#5-matlab-baseline--migration-notes)
 
 ## Quick start
 
@@ -154,6 +155,8 @@ can be in any order, extra columns are ignored, and blank or text cells (e.g.
 | `simulate_normality_tests.py` | Error-rate experiment behind the choice of normality tests |
 | `create_dummy_excel.py` | Test data generator |
 | `reference_data.xlsx` | Real reference measurements |
+| `matlab_reference/` | The original MATLAB code this project was ported from |
 | `SYSTEM_BOOK.md` | Full reference manual |
 
-→ System Book: [1.8 Architecture](SYSTEM_BOOK.md#18-architecture)
+→ System Book: [1.8 Architecture](SYSTEM_BOOK.md#18-architecture) ·
+[5 MATLAB baseline & migration notes](SYSTEM_BOOK.md#5-matlab-baseline--migration-notes)
