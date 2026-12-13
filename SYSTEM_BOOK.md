@@ -959,13 +959,12 @@ job of the WM ± 3·APD band.
 
 #### 3.2.9 How this program's setup affects the test
 
-- **The reference normal is fitted to the same data.** WM and APD are estimated
-  from the values being tested, so the model curve is already pulled toward the
-  data. D comes out smaller than it would against an independently known
-  distribution, and the p-values are **too large**, making the test conservative.
-  The textbook correction for this situation (estimated mean and σ) is the
-  **Lilliefors test**. The program keeps the uncorrected baseline so results
-  stay comparable with earlier analyses.
+- **The test runs on transformed data.** Before the test, every value is
+  converted to z = (x − WM) / APD, using the centre and spread of the same data.
+  The transformed values are then compared with the standard normal curve.
+  Because WM and APD come from the data itself, the transformed data is already
+  centred and scaled to suit that curve. The gaps D stay small, so the test is
+  lenient: it rarely says "not normal".
 - **Robust centre and spread.** Using WM and APD instead of mean and σ keeps
   outliers from distorting the model curve. Outliers then show up as large z
   values (serials 201 and 144 above sit at z ≈ −3.7 and −3.0).
